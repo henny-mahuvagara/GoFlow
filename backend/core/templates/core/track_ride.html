@@ -1,0 +1,614 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}Live Track Ride #{{ ride.id }} | GoFlow{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+  .track-wrapper {
+    max-width: 1100px;
+    margin: 2.25rem auto 4rem auto;
+    padding: 0 1.25rem;
+  }
+  .track-card {
+    background: #FFFFFF;
+    border: 1px solid var(--goflow-border);
+    border-radius: 18px;
+    box-shadow: var(--goflow-shadow);
+    overflow: hidden;
+  }
+  .track-map-box {
+    height: 360px;
+    width: 100%;
+    background: #EFF6FF;
+    position: relative;
+  }
+  .stepper-track {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 1.5rem;
+  }
+  .step-pill {
+    background: #F1F5F9;
+    border: 1px solid var(--goflow-border);
+    border-radius: 10px;
+    padding: 10px 8px;
+    text-align: center;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--goflow-muted);
+    transition: all 0.25s ease;
+  }
+  .step-pill.active {
+    background: var(--goflow-orange-light);
+    border-color: var(--goflow-orange);
+    color: var(--goflow-orange);
+  }
+  .step-pill.done {
+    background: var(--goflow-green-light);
+    border-color: rgba(34, 197, 94, 0.35);
+    color: #15803D;
+  }
+  .otp-pin-box {
+    background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+    color: #FFFFFF;
+    border-radius: 14px;
+    padding: 1rem 1.25rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .otp-digits {
+    letter-spacing: 6px;
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: #FF8A4C;
+    background: rgba(255, 255, 255, 0.08);
+    padding: 4px 12px;
+    border-radius: 10px;
+  }
+  .captain-card {
+    background: #F8FAFC;
+    border: 1px solid var(--goflow-border);
+    border-radius: 14px;
+    padding: 1.15rem;
+  }
+  .captain-avatar {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--goflow-orange-light);
+    color: var(--goflow-orange);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    font-weight: 800;
+  }
+  .star-btn {
+    background: none;
+    border: none;
+    font-size: 1.8rem;
+    color: #CBD5E1;
+    cursor: pointer;
+    padding: 0 4px;
+    transition: transform 0.15s ease;
+  }
+  .star-btn.active {
+    color: #F59E0B;
+    transform: scale(1.1);
+  }
+  .tag-chip-btn {
+    border: 1px solid var(--goflow-border);
+    background: #FFFFFF;
+    border-radius: 9999px;
+    padding: 5px 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tag-chip-btn.active {
+    background: var(--goflow-orange-light);
+    border-color: var(--goflow-orange);
+    color: var(--goflow-orange);
+  }
+  .btn-sos {
+    background: #DC2626;
+    color: #FFFFFF;
+    border: none;
+    font-weight: 800;
+    border-radius: 10px;
+    padding: 0.65rem 1.15rem;
+  }
+  .btn-sos:hover {
+    background: #B91C1C;
+    color: #FFFFFF;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="track-wrapper">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <a href="{% url 'rides' %}" class="text-decoration-none small fw-bold text-orange">
+                <i class="bi bi-arrow-left me-1"></i> Back to My Rides
+            </a>
+            <h1 class="h2 fw-extrabold text-navy mb-0 mt-1">
+                Live Tracking • {{ ride.ride_type }} #{{ ride.id }}
+            </h1>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <button type="button" class="btn btn-outline-dark btn-sm fw-bold" id="shareTripBtn">
+                <i class="bi bi-share-fill me-1"></i> Share Trip
+            </button>
+            <button type="button" class="btn btn-sos btn-sm" data-bs-toggle="modal" data-bs-target="#sosModal">
+                <i class="bi bi-exclamation-octagon-fill me-1"></i> SOS Emergency
+            </button>
+        </div>
+    </div>
+
+    <div id="trackAlertBox" class="alert d-none mb-3" role="alert"></div>
+
+    <div class="row g-4">
+        <!-- Left: Live Map & Stepper -->
+        <div class="col-lg-7">
+            <div class="track-card">
+                <div id="trackMap" class="track-map-box"></div>
+                <div class="p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="badge bg-dark px-3 py-2 fs-6" id="liveStatusBadge">{{ ride.status }}</span>
+                        <span class="small fw-bold text-muted">
+                            {{ ride.distance_km }} km • Est. {{ ride.estimated_duration_min }} mins
+                        </span>
+                    </div>
+
+                    <div class="stepper-track" id="statusStepper">
+                        <div class="step-pill" data-step="Confirmed">1. Matched</div>
+                        <div class="step-pill" data-step="Arrived">2. Arrived</div>
+                        <div class="step-pill" data-step="In Progress">3. On Trip</div>
+                        <div class="step-pill" data-step="Completed">4. Dropped</div>
+                    </div>
+
+                    <!-- Route Summary -->
+                    <div class="border rounded-3 p-3 bg-light mb-3">
+                        <div class="d-flex align-items-start gap-2 mb-2">
+                            <i class="bi bi-circle-fill text-success small mt-1"></i>
+                            <div>
+                                <div class="small text-muted fw-bold">PICKUP</div>
+                                <div class="fw-semibold text-navy">{{ ride.pickup_location }}</div>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-start gap-2">
+                            <i class="bi bi-geo-alt-fill text-orange small mt-1"></i>
+                            <div>
+                                <div class="small text-muted fw-bold">DROP DESTINATION</div>
+                                <div class="fw-semibold text-navy">{{ ride.destination }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if ride.service_category == 'parcel' %}
+                    <div class="border border-warning rounded-3 p-3 bg-warning-subtle mb-3">
+                        <div class="fw-bold small text-uppercase mb-1"><i class="bi bi-box-seam-fill me-1"></i> Parcel Details</div>
+                        <div class="small">
+                            <strong>Receiver:</strong> {{ ride.receiver_name }} ({{ ride.receiver_phone }}) •
+                            <strong>Type:</strong> {{ ride.package_type|default:"Standard" }}
+                            {% if ride.package_weight_kg %} • <strong>Weight:</strong> {{ ride.package_weight_kg }} kg{% endif %}
+                        </div>
+                        {% if ride.delivery_notes %}
+                            <div class="small text-muted mt-1">Note: {{ ride.delivery_notes }}</div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    <!-- Interactive Simulation Controls (for testing / demo progression) -->
+                    <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between pt-2 border-top" id="liveActionBar">
+                        <button type="button" class="btn btn-primary-goflow btn-sm" id="advanceStepBtn">
+                            <i class="bi bi-fast-forward-fill me-1"></i> Simulate Next Ride Step
+                        </button>
+                        <div class="d-flex gap-2">
+                            <a href="{% url 'ride_receipt' ride.id %}" class="btn btn-outline-secondary btn-sm fw-bold">
+                                <i class="bi bi-receipt me-1"></i> Invoice
+                            </a>
+                            <button type="button" class="btn btn-outline-danger btn-sm fw-bold" id="openCancelBtn"
+                                    data-bs-toggle="modal" data-bs-target="#cancelModal">
+                                Cancel Ride
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: OTP PIN, Captain Card, Fare & Post-Ride Rating -->
+        <div class="col-lg-5 d-flex flex-column gap-4">
+
+            <!-- 4-Digit Start PIN -->
+            <div class="otp-pin-box" id="otpCardBox">
+                <div>
+                    <div class="small text-uppercase fw-bold opacity-75">4-Digit Ride Start PIN</div>
+                    <div class="small opacity-75">Share this OTP with your Captain at pickup</div>
+                </div>
+                <div class="otp-digits" id="otpDigits">{{ ride.otp_pin }}</div>
+            </div>
+
+            <!-- Captain Info Card -->
+            <div class="track-card p-4">
+                <h3 class="h6 text-uppercase fw-bold text-muted mb-3">Your GoFlow Captain</h3>
+                <div id="captainContainer">
+                    {% if ride.captain %}
+                    <div class="captain-card d-flex align-items-center gap-3 mb-3">
+                        <div class="captain-avatar">{{ ride.captain.full_name|slice:":1"|upper }}</div>
+                        <div class="flex-grow-1">
+                            <div class="fw-extrabold text-navy fs-5">{{ ride.captain.full_name }}</div>
+                            <div class="small text-muted">{{ ride.captain.vehicle_model }} • <strong>{{ ride.captain.vehicle_number }}</strong></div>
+                            <div class="small fw-bold text-warning-emphasis mt-1">
+                                <i class="bi bi-star-fill text-warning me-1"></i>{{ ride.captain.rating }}
+                                <span class="text-muted fw-normal">({{ ride.captain.total_rides }} trips)</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a href="tel:{{ ride.captain.phone }}" class="btn btn-outline-dark btn-sm flex-grow-1 fw-bold">
+                            <i class="bi bi-telephone-fill me-1"></i> Call Captain
+                        </a>
+                        <button type="button" class="btn btn-outline-primary btn-sm flex-grow-1 fw-bold" id="quickPingBtn">
+                            <i class="bi bi-chat-dots-fill me-1"></i> "I'm at pickup"
+                        </button>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-3 text-muted">
+                        <div class="spinner-border text-orange mb-2" role="status"></div>
+                        <div class="fw-bold">Searching for nearby Captains...</div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Fare Summary Card -->
+            <div class="track-card p-4">
+                <h3 class="h6 text-uppercase fw-bold text-muted mb-3">Fare &amp; Payment</h3>
+                <div class="d-flex justify-content-between mb-2 small">
+                    <span>Base + Distance Fare</span>
+                    <span>₹{{ ride.base_fare|add:ride.distance_fare }}</span>
+                </div>
+                {% if ride.discount_amount > 0 %}
+                <div class="d-flex justify-content-between mb-2 small text-success fw-bold">
+                    <span>Discount {% if ride.promo_code %}({{ ride.promo_code }}){% endif %}</span>
+                    <span>- ₹{{ ride.discount_amount }}</span>
+                </div>
+                {% endif %}
+                <div class="d-flex justify-content-between pt-2 border-top fw-extrabold fs-5 text-navy">
+                    <span>Total Payable</span>
+                    <span class="text-orange">₹{{ ride.total_fare }}</span>
+                </div>
+                <div class="small text-muted mt-2">
+                    Payment Mode: <strong class="text-uppercase">{{ ride.payment_method }}</strong>
+                    (<span id="paymentStatusText">{{ ride.payment_status|title }}</span>)
+                </div>
+            </div>
+
+            <!-- Rating & Tip Card (shown when Completed) -->
+            <div class="track-card p-4 {% if ride.status != 'Completed' %}d-none{% endif %}" id="ratingCard">
+                <h3 class="h5 fw-extrabold text-navy mb-2">Rate Your Captain</h3>
+                {% if ride.rating %}
+                    <div class="alert alert-success mb-0">
+                        <i class="bi bi-star-fill text-warning me-1"></i>
+                        You rated this ride <strong>{{ ride.rating }}/5</strong>
+                        {% if ride.tip_amount > 0 %} with a ₹{{ ride.tip_amount }} tip!{% endif %}
+                    </div>
+                {% else %}
+                    <p class="small text-muted mb-2">How was your ride with {{ ride.captain.full_name|default:"your Captain" }}?</p>
+                    <div class="mb-3" id="starPicker">
+                        <button type="button" class="star-btn" data-star="1"><i class="bi bi-star-fill"></i></button>
+                        <button type="button" class="star-btn" data-star="2"><i class="bi bi-star-fill"></i></button>
+                        <button type="button" class="star-btn" data-star="3"><i class="bi bi-star-fill"></i></button>
+                        <button type="button" class="star-btn" data-star="4"><i class="bi bi-star-fill"></i></button>
+                        <button type="button" class="star-btn" data-star="5"><i class="bi bi-star-fill"></i></button>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mb-3" id="reviewTagChips">
+                        <button type="button" class="tag-chip-btn" data-tag="Polite Captain">Polite Captain</button>
+                        <button type="button" class="tag-chip-btn" data-tag="Safe Driving">Safe Driving</button>
+                        <button type="button" class="tag-chip-btn" data-tag="Helmet Provided">Helmet Provided</button>
+                        <button type="button" class="tag-chip-btn" data-tag="On Time">On Time</button>
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted d-block mb-1">Optional Tip for Captain</label>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="tag-chip-btn tip-chip active" data-tip="0">No Tip</button>
+                            <button type="button" class="tag-chip-btn tip-chip" data-tip="10">₹10</button>
+                            <button type="button" class="tag-chip-btn tip-chip" data-tip="20">₹20</button>
+                            <button type="button" class="tag-chip-btn tip-chip" data-tip="50">₹50</button>
+                        </div>
+                    </div>
+                    <textarea id="reviewComment" class="form-control mb-3" rows="2" placeholder="Share feedback (optional)"></textarea>
+                    <button type="button" class="btn btn-primary-goflow w-100" id="submitRatingBtn">Submit Rating</button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cancel Reason Modal -->
+<div class="modal fade" id="cancelModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0">
+      <div class="modal-header border-0">
+        <h5 class="modal-title fw-bold">Cancel Ride #{{ ride.id }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted mb-2">Please select a reason for cancellation:</p>
+        <select id="cancelReasonSelect" class="form-select mb-3">
+            <option value="Captain is taking too long">Captain is taking too long</option>
+            <option value="Booked by mistake">Booked by mistake</option>
+            <option value="Changed my travel plan">Changed my travel plan</option>
+            <option value="Captain asked to cancel">Captain asked to cancel</option>
+            <option value="Found another ride">Found another ride</option>
+        </select>
+        <p class="small text-muted mb-0">If paid via GoFlow Wallet, your fare will be refunded automatically.</p>
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-light fw-bold" data-bs-dismiss="modal">Keep Ride</button>
+        <button type="button" class="btn btn-danger fw-bold" id="confirmCancelBtn">Confirm Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SOS Emergency Modal -->
+<div class="modal fade" id="sosModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0">
+      <div class="modal-header bg-danger text-white border-0">
+        <h5 class="modal-title fw-bold"><i class="bi bi-shield-exclamation me-2"></i>24x7 Safety &amp; SOS</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="fw-semibold">Need immediate assistance on this trip?</p>
+        <ul class="small text-muted mb-3">
+            <li>National Emergency Helpline: <strong>112</strong></li>
+            <li>GoFlow 24x7 Safety Team: <strong>1800-123-FLOW</strong></li>
+            <li>Trusted contacts configured: <strong>{{ emergency_contacts.count }}</strong> (<a href="{% url 'safety_center' %}">Manage</a>)</li>
+        </ul>
+        <input type="text" id="sosNoteInput" class="form-control" placeholder="Optional note for safety team">
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-light fw-bold" data-bs-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-danger fw-bold" id="triggerSosBtn">Trigger SOS Alert Now</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const rideData = {{ ride_json|safe }};
+    const rideId = rideData.id;
+
+    function getCookie(name) {
+        for (const c of (document.cookie ? document.cookie.split(";") : [])) {
+            const t = c.trim();
+            if (t.startsWith(name + "=")) return decodeURIComponent(t.substring(name.length + 1));
+        }
+        return null;
+    }
+
+    function showAlert(msg, type = "success") {
+        const box = document.getElementById("trackAlertBox");
+        if (!box) return;
+        box.className = `alert alert-${type} mb-3`;
+        box.textContent = msg;
+        box.classList.remove("d-none");
+    }
+
+    // --- Map Setup ---
+    let map = null, captainMarker = null;
+    const pLat = rideData.pickup_lat || 12.9716;
+    const pLng = rideData.pickup_lng || 77.5946;
+    const dLat = rideData.dest_lat || 12.9352;
+    const dLng = rideData.dest_lng || 77.6245;
+
+    if (typeof window.L !== "undefined") {
+        map = L.map("trackMap").setView([pLat, pLng], 13);
+        const primaryTiles = L.tileLayer(
+            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+            { attribution: "Tiles &copy; Esri", maxZoom: 19 }
+        );
+        let switchedToFallback = false;
+        primaryTiles.on("tileerror", function () {
+            if (!switchedToFallback) {
+                switchedToFallback = true;
+                map.removeLayer(primaryTiles);
+                L.tileLayer(
+                    "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
+                    { attribution: "&copy; OpenStreetMap HOT", maxZoom: 19 }
+                ).addTo(map);
+            }
+        });
+        primaryTiles.addTo(map);
+        L.circleMarker([pLat, pLng], { radius: 9, color: "#FFF", weight: 3, fillColor: "#22C55E", fillOpacity: 1 })
+            .addTo(map).bindPopup("Pickup: " + rideData.pickup_location);
+        L.circleMarker([dLat, dLng], { radius: 9, color: "#FFF", weight: 3, fillColor: "#FF6B2C", fillOpacity: 1 })
+            .addTo(map).bindPopup("Drop: " + rideData.destination);
+        const line = L.polyline([[pLat, pLng], [dLat, dLng]], { color: "#FF6B2C", weight: 4, dashArray: "8,6" }).addTo(map);
+        map.fitBounds(line.getBounds(), { padding: [36, 36] });
+
+        const cLat = rideData.captain?.lat || (pLat + 0.004);
+        const cLng = rideData.captain?.lng || (pLng - 0.004);
+        captainMarker = L.circleMarker([cLat, cLng], {
+            radius: 10, color: "#0F172A", weight: 3, fillColor: "#FF6B2C", fillOpacity: 1
+        }).addTo(map).bindPopup("Captain Location");
+    }
+
+    function updateUI(ride) {
+        const badge = document.getElementById("liveStatusBadge");
+        if (badge) badge.textContent = ride.status;
+
+        const order = ["Confirmed", "Arrived", "In Progress", "Completed"];
+        const idx = order.indexOf(ride.status);
+        document.querySelectorAll("#statusStepper .step-pill").forEach((el, i) => {
+            el.classList.remove("active", "done");
+            if (ride.status === "Completed" || i < idx) el.classList.add("done");
+            else if (i === idx) el.classList.add("active");
+        });
+
+        const advBtn = document.getElementById("advanceStepBtn");
+        const cancelBtn = document.getElementById("openCancelBtn");
+        const ratingCard = document.getElementById("ratingCard");
+        if (ride.status === "Completed" || ride.status === "Cancelled") {
+            if (advBtn) advBtn.classList.add("d-none");
+            if (cancelBtn) cancelBtn.classList.add("d-none");
+        }
+        if (ride.status === "Completed" && ratingCard) {
+            ratingCard.classList.remove("d-none");
+        }
+        const payEl = document.getElementById("paymentStatusText");
+        if (payEl) payEl.textContent = ride.payment_status.charAt(0).toUpperCase() + ride.payment_status.slice(1);
+
+        if (captainMarker) {
+            if (ride.status === "Arrived") captainMarker.setLatLng([pLat, pLng]);
+            else if (ride.status === "In Progress") captainMarker.setLatLng([(pLat + dLat) / 2, (pLng + dLng) / 2]);
+            else if (ride.status === "Completed") captainMarker.setLatLng([dLat, dLng]);
+        }
+    }
+
+    updateUI(rideData);
+
+    // Advance Ride Step
+    document.getElementById("advanceStepBtn")?.addEventListener("click", async () => {
+        const resp = await fetch(`/api/rides/${rideId}/advance/`, {
+            method: "POST",
+            headers: { "X-CSRFToken": getCookie("csrftoken") },
+            credentials: "same-origin",
+        });
+        const data = await resp.json();
+        if (data.success) {
+            updateUI(data.ride);
+            showAlert(`Ride status updated to: ${data.ride.status}`, "success");
+            if (data.ride.status === "Completed") {
+                setTimeout(() => window.location.reload(), 650);
+            }
+        } else {
+            showAlert(data.message || "Could not advance ride.", "danger");
+        }
+    });
+
+    // Cancel Ride
+    document.getElementById("confirmCancelBtn")?.addEventListener("click", async () => {
+        const reason = document.getElementById("cancelReasonSelect")?.value || "Cancelled by rider";
+        const resp = await fetch(`/api/rides/${rideId}/cancel/`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRFToken": getCookie("csrftoken"),
+            },
+            credentials: "same-origin",
+            body: new URLSearchParams({ reason }).toString(),
+        });
+        const data = await resp.json();
+        if (data.success) {
+            bootstrap.Modal.getInstance(document.getElementById("cancelModal"))?.hide();
+            updateUI(data.ride);
+            showAlert(data.message, "warning");
+        } else {
+            showAlert(data.message || "Cancel failed.", "danger");
+        }
+    });
+
+    // SOS Trigger
+    document.getElementById("triggerSosBtn")?.addEventListener("click", async () => {
+        const note = document.getElementById("sosNoteInput")?.value.trim() || "Emergency SOS triggered";
+        const resp = await fetch(`/api/rides/${rideId}/sos/`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRFToken": getCookie("csrftoken"),
+            },
+            credentials: "same-origin",
+            body: new URLSearchParams({ note, location_text: rideData.pickup_location }).toString(),
+        });
+        const data = await resp.json();
+        bootstrap.Modal.getInstance(document.getElementById("sosModal"))?.hide();
+        if (data.success) {
+            showAlert(data.message, "danger");
+        }
+    });
+
+    // Share Trip & Quick Ping
+    document.getElementById("shareTripBtn")?.addEventListener("click", () => {
+        const txt = `Tracking my GoFlow ${rideData.ride_type} #${rideId} from ${rideData.pickup_location} to ${rideData.destination} (OTP: ${rideData.otp_pin})`;
+        navigator.clipboard?.writeText(txt);
+        showAlert("Live trip details copied to clipboard!", "info");
+    });
+
+    document.getElementById("quickPingBtn")?.addEventListener("click", () => {
+        showAlert("Notified Captain: \"I am waiting at the pickup point.\"", "info");
+    });
+
+    // Rating & Tip
+    let selectedRating = 0;
+    let selectedTip = 0;
+    const selectedTags = new Set();
+
+    document.querySelectorAll("#starPicker .star-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            selectedRating = parseInt(btn.dataset.star, 10);
+            document.querySelectorAll("#starPicker .star-btn").forEach(s => {
+                s.classList.toggle("active", parseInt(s.dataset.star, 10) <= selectedRating);
+            });
+        });
+    });
+
+    document.querySelectorAll("#reviewTagChips .tag-chip-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            btn.classList.toggle("active");
+            if (selectedTags.has(btn.dataset.tag)) selectedTags.delete(btn.dataset.tag);
+            else selectedTags.add(btn.dataset.tag);
+        });
+    });
+
+    document.querySelectorAll(".tip-chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+            document.querySelectorAll(".tip-chip").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            selectedTip = parseFloat(btn.dataset.tip || "0");
+        });
+    });
+
+    document.getElementById("submitRatingBtn")?.addEventListener("click", async () => {
+        if (!selectedRating) {
+            showAlert("Please tap 1 to 5 stars to rate your Captain.", "warning");
+            return;
+        }
+        const resp = await fetch(`/api/rides/${rideId}/rate/`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRFToken": getCookie("csrftoken"),
+            },
+            credentials: "same-origin",
+            body: new URLSearchParams({
+                rating: selectedRating,
+                tip_amount: selectedTip,
+                review_tags: Array.from(selectedTags).join(", "),
+                review_comment: document.getElementById("reviewComment")?.value.trim() || "",
+            }).toString(),
+        });
+        const data = await resp.json();
+        if (data.success) {
+            showAlert(data.message, "success");
+            setTimeout(() => window.location.reload(), 650);
+        } else {
+            showAlert(data.message || "Could not submit rating.", "danger");
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -73,29 +73,23 @@
                     </div>
 
                     <!-- Username & Badges -->
-                    <h2 class="profile-username-title">{{ user.username }}</h2>
+                    <h2 class="profile-username-title">{{ profile.full_name|default:user.username }}</h2>
 
-                    {% comment %} <div class="profile-badges-row">
+                    <div class="profile-badges-row">
                         <span class="badge-goflow-member">
-                            <i class="bi bi-award-fill" aria-hidden="true"></i>
-                            <span>GoFlow Member</span>
+                            <i class="bi bi-wallet2" aria-hidden="true"></i>
+                            <span>Wallet: ₹{{ profile.wallet_balance|floatformat:2 }}</span>
                         </span>
                         <span class="badge-status-active">
-                            <span class="status-dot" aria-hidden="true"></span>
-                            <span>Active Account</span>
+                            <i class="bi bi-coin text-warning" aria-hidden="true"></i>
+                            <span>{{ profile.go_coins }} GoCoins</span>
                         </span>
-                    </div> {% endcomment %}
-
-                    <!-- Member Since -->
-                    {% comment %} <div class="profile-joined-text">
-                        <i class="bi bi-calendar3" aria-hidden="true"></i>
-                        <span>Member since {{ user.date_joined|date:"F Y" }}</span>
-                    </div> {% endcomment %}
+                    </div>
                 </div>
             </section>
 
-            <!-- C. Personal Information Section -->
-            {% comment %} <section class="profile-section-card" aria-labelledby="personalInfoHeading">
+            <!-- C. Personal Information & Preferences -->
+            <section class="profile-section-card" aria-labelledby="personalInfoHeading">
                 <div class="profile-section-header">
                     <div class="profile-section-header-left">
                         <div class="profile-section-icon-box" aria-hidden="true">
@@ -103,80 +97,89 @@
                         </div>
                         <div>
                             <h3 class="profile-section-title" id="personalInfoHeading">Personal Information</h3>
-                            <p class="profile-section-desc">Your registered GoFlow credentials.</p>
+                            <p class="profile-section-desc">Keep your contact details and default payment mode up to date.</p>
                         </div>
                     </div>
                 </div>
 
-                <div class="profile-fields-container">
-                    <!-- Username Field -->
-                    <div class="profile-field-group">
-                        <label for="profileUsername" class="profile-field-label">
-                            <span>Username</span>
-                            <span class="text-muted small fw-normal">Account Handle</span>
-                        </label>
-                        <div class="profile-input-wrapper">
-                            <i class="bi bi-person profile-input-icon" aria-hidden="true"></i>
-                            <input
-                                type="text"
-                                id="profileUsername"
-                                class="profile-form-control-readonly"
-                                value="{{ user.username }}"
-                                readonly
-                                aria-readonly="true"
-                            >
-                            <i class="bi bi-lock-fill profile-lock-indicator" title="Managed by GoFlow identity" aria-hidden="true"></i>
+                <form method="POST" action="{% url 'profile' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="update_info" value="1">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Full Name</label>
+                            <input type="text" name="full_name" class="form-control" value="{{ profile.full_name }}" placeholder="Enter your full name">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">10-Digit Phone</label>
+                            <input type="tel" name="phone" class="form-control" maxlength="10" value="{{ profile.phone }}" placeholder="9876543210">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Email Address</label>
+                            <input type="email" name="email" class="form-control" value="{{ user.email }}" placeholder="you@example.com">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Preferred Payment</label>
+                            <select name="preferred_payment" class="form-select">
+                                <option value="cash" {% if profile.preferred_payment == 'cash' %}selected{% endif %}>Cash</option>
+                                <option value="wallet" {% if profile.preferred_payment == 'wallet' %}selected{% endif %}>GoFlow Wallet</option>
+                                <option value="upi" {% if profile.preferred_payment == 'upi' %}selected{% endif %}>UPI</option>
+                                <option value="card" {% if profile.preferred_payment == 'card' %}selected{% endif %}>Card</option>
+                            </select>
                         </div>
                     </div>
+                    <button type="submit" class="btn-profile-primary mt-3">
+                        <i class="bi bi-check-lg me-2"></i>Save Personal Details
+                    </button>
+                </form>
+            </section>
 
-                    <!-- Email Field -->
-                    <div class="profile-field-group">
-                        <label for="profileEmail" class="profile-field-label">
-                            <span>Email Address</span>
-                            <span class="text-muted small fw-normal">Primary Contact</span>
-                        </label>
-                        <div class="profile-input-wrapper">
-                            <i class="bi bi-envelope profile-input-icon" aria-hidden="true"></i>
-                            <input
-                                type="text"
-                                id="profileEmail"
-                                class="profile-form-control-readonly{% if not user.email %} is-empty{% endif %}"
-                                value="{{ user.email|default:'Not provided' }}"
-                                readonly
-                                aria-readonly="true"
-                            >
-                            <i class="bi bi-lock-fill profile-lock-indicator" title="Managed by GoFlow identity" aria-hidden="true"></i>
+            <!-- C2. Saved Places (Home, Work, Favorite) -->
+            <section class="profile-section-card" aria-labelledby="savedPlacesHeading">
+                <div class="profile-section-header">
+                    <div class="profile-section-header-left">
+                        <div class="profile-section-icon-box" aria-hidden="true">
+                            <i class="bi bi-bookmark-star-fill"></i>
                         </div>
-                    </div>
-
-                    <!-- Additional Account Metadata -->
-                    <div class="profile-meta-grid">
-                        <div class="profile-meta-item">
-                            <div class="profile-meta-label">Account Status</div>
-                            <div class="profile-meta-value text-success">
-                                <i class="bi bi-shield-fill-check"></i>
-                                <span>Verified &amp; Active</span>
-                            </div>
-                        </div>
-
-                        <div class="profile-meta-item">
-                            <div class="profile-meta-label">Registration Date</div>
-                            <div class="profile-meta-value">
-                                <i class="bi bi-clock-history text-muted"></i>
-                                <span>{{ user.date_joined|date:"M d, Y" }}</span>
-                            </div>
-                        </div>
-
-                        <div class="profile-meta-item">
-                            <div class="profile-meta-label">Platform Role</div>
-                            <div class="profile-meta-value">
-                                <i class="bi bi-car-front-fill text-muted"></i>
-                                <span>Rider Member</span>
-                            </div>
+                        <div>
+                            <h3 class="profile-section-title" id="savedPlacesHeading">Saved Places</h3>
+                            <p class="profile-section-desc">Save Home, Work, or frequent hubs for 1-tap ride booking.</p>
                         </div>
                     </div>
                 </div>
-            </section> {% endcomment %}
+
+                <form method="POST" action="{% url 'saved_places_api' %}" class="row g-2 mb-4">
+                    {% csrf_token %}
+                    <div class="col-md-3">
+                        <input type="text" name="label" class="form-control" placeholder="Label (e.g. Home)" required>
+                    </div>
+                    <div class="col-md-7">
+                        <input type="text" name="address" class="form-control" placeholder="Full address or landmark" required>
+                    </div>
+                    <div class="col-md-2 d-grid">
+                        <button type="submit" class="btn btn-primary-goflow btn-sm fw-bold">Save</button>
+                    </div>
+                </form>
+
+                {% if saved_places %}
+                    <div class="list-group list-group-flush">
+                        {% for place in saved_places %}
+                        <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                            <div>
+                                <span class="badge bg-light text-orange border fw-bold me-2">{{ place.label }}</span>
+                                <span class="fw-semibold text-navy">{{ place.address }}</span>
+                            </div>
+                            <form method="POST" action="{% url 'delete_saved_place_api' place.id %}" class="m-0">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted small mb-0">No saved places yet.</p>
+                {% endif %}
+            </section>
 
             <!-- D. Profile Picture Management Section -->
             <section class="profile-section-card" aria-labelledby="profilePictureHeading">

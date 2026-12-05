@@ -42,12 +42,6 @@ if not SECRET_KEY:
         "DJANGO_SECRET_KEY is missing. Please configure it in your .env file."
     )
 
-# DEBUG = os.getenv("DJANGO_DEBUG", "True").lower() == "true"
-
-# ALLOWED_HOSTS = os.getenv(
-#     "DJANGO_ALLOWED_HOSTS",
-#     "127.0.0.1,localhost"
-# ).split(",")
 DEBUG = os.getenv("DJANGO_DEBUG", "True").lower() == "true"
 
 ALLOWED_HOSTS = [

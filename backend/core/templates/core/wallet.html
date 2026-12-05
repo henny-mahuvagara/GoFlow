@@ -1,0 +1,253 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Wallet, GoCoins &amp; Power Pass | GoFlow{% endblock %}
+
+{% block content %}
+<div class="container py-5" style="max-width: 1080px;">
+    <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
+        <div>
+            <span class="section-badge-light mb-2">Payments &amp; Rewards</span>
+            <h1 class="h2 fw-extrabold text-navy mb-1">GoFlow Wallet &amp; Power Pass</h1>
+            <p class="text-muted mb-0">Manage wallet cash, redeem GoCoins, unlock Power Passes, and apply offers.</p>
+        </div>
+        <a href="{% url 'create_ride' %}" class="btn btn-primary-goflow">
+            <i class="bi bi-bicycle me-1"></i> Book a Ride
+        </a>
+    </div>
+
+    <div id="walletAlert" class="alert d-none mb-4" role="alert"></div>
+
+    <!-- Balance & GoCoins Row -->
+    <div class="row g-4 mb-5">
+        <div class="col-lg-6">
+            <div class="p-4 rounded-4 text-white h-100 shadow" style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <div class="small text-uppercase fw-bold opacity-75">GoFlow Wallet Balance</div>
+                        <div class="display-5 fw-extrabold text-white mt-1" id="walletBalanceVal">₹{{ profile.wallet_balance|floatformat:2 }}</div>
+                    </div>
+                    <span class="badge bg-success px-3 py-2">Instant Pay Ready</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <button type="button" class="btn btn-outline-light btn-sm fw-bold topup-preset" data-amt="100">+ ₹100</button>
+                    <button type="button" class="btn btn-outline-light btn-sm fw-bold topup-preset" data-amt="250">+ ₹250</button>
+                    <button type="button" class="btn btn-outline-light btn-sm fw-bold topup-preset" data-amt="500">+ ₹500</button>
+                </div>
+                <div class="input-group">
+                    <input type="number" id="topupAmountInput" class="form-control" placeholder="Enter amount (₹10 - ₹10,000)" min="10" max="10000" value="200">
+                    <button type="button" class="btn btn-primary-goflow" id="topupBtn">Add Money</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="p-4 rounded-4 bg-white border h-100 shadow-sm d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <div class="small text-uppercase fw-bold text-muted">GoCoins Rewards</div>
+                            <div class="display-5 fw-extrabold text-orange mt-1" id="goCoinsVal">{{ profile.go_coins }}</div>
+                        </div>
+                        <span class="badge bg-warning-subtle text-warning-emphasis border px-3 py-2 fw-bold">
+                            <i class="bi bi-coin me-1"></i>50 Coins = ₹10
+                        </span>
+                    </div>
+                    <p class="small text-muted mb-3">
+                        Earn GoCoins automatically every time you complete a ride or parcel delivery. Referral Code:
+                        <strong class="text-navy">{{ profile.referral_code|default:"GOFLOW100" }}</strong>
+                    </p>
+                </div>
+                <button type="button" class="btn btn-outline-dark fw-bold align-self-start" id="redeemCoinsBtn">
+                    <i class="bi bi-stars text-orange me-1"></i> Redeem Coins to Wallet
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Passes -->
+    {% if active_passes %}
+    <div class="mb-5">
+        <h2 class="h4 fw-bold text-navy mb-3">Your Active Power Pass</h2>
+        <div class="row g-3">
+            {% for p in active_passes %}
+            <div class="col-md-6">
+                <div class="p-4 rounded-4 border border-success bg-success-subtle">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-extrabold text-navy fs-5">{{ p.plan_name }}</span>
+                        <span class="badge bg-success">Active</span>
+                    </div>
+                    <div class="small text-dark">
+                        <strong>{{ p.discount_percent }}% OFF</strong> • {{ p.rides_remaining }} rides remaining • Expires {{ p.expires_at|date:"M d, Y" }}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Power Pass Plans -->
+    <div class="mb-5">
+        <h2 class="h4 fw-bold text-navy mb-1">GoFlow Power Pass Plans</h2>
+        <p class="text-muted small mb-4">Subscribe using your Wallet balance and save automatically on every ride.</p>
+        <div class="row g-4">
+            {% for plan in pass_plans %}
+            <div class="col-md-4">
+                <div class="card h-100 rounded-4 border shadow-sm p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge bg-light text-orange border fw-bold">{{ plan.badge }}</span>
+                        <span class="fw-extrabold fs-4 text-navy">₹{{ plan.price|floatformat:0 }}</span>
+                    </div>
+                    <h3 class="h5 fw-extrabold text-navy mb-3">{{ plan.name }}</h3>
+                    <ul class="list-unstyled small text-muted mb-4 flex-grow-1">
+                        {% for perk in plan.perks %}
+                            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>{{ perk }}</li>
+                        {% endfor %}
+                    </ul>
+                    <button type="button" class="btn btn-primary-goflow w-100 buy-pass-btn" data-code="{{ plan.code }}">
+                        Activate Pass (₹{{ plan.price|floatformat:0 }})
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Promo Codes & Transaction History -->
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card rounded-4 border shadow-sm p-4 h-100">
+                <h2 class="h5 fw-bold text-navy mb-3"><i class="bi bi-tag-fill text-orange me-2"></i>Available Promo Codes</h2>
+                <div class="d-flex flex-column gap-3">
+                    {% for c in coupons %}
+                    <div class="border rounded-3 p-3 bg-light">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge bg-dark fs-6">{{ c.code }}</span>
+                            <button type="button" class="btn btn-sm btn-outline-dark fw-bold copy-code-btn" data-code="{{ c.code }}">Copy</button>
+                        </div>
+                        <div class="fw-bold small text-navy">{{ c.title }}</div>
+                        <div class="small text-muted">{{ c.description }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card rounded-4 border shadow-sm p-4 h-100">
+                <h2 class="h5 fw-bold text-navy mb-3"><i class="bi bi-clock-history text-orange me-2"></i>Recent Wallet Activity</h2>
+                {% if transactions %}
+                    <div class="list-group list-group-flush">
+                        {% for tx in transactions %}
+                        <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-semibold text-navy">{{ tx.description }}</div>
+                                <div class="small text-muted">{{ tx.created_at|date:"M d, Y • h:i A" }}</div>
+                            </div>
+                            <span class="fw-extrabold {% if tx.tx_type == 'credit' %}text-success{% else %}text-danger{% endif %}">
+                                {% if tx.tx_type == 'credit' %}+{% else %}-{% endif %} ₹{{ tx.amount }}
+                            </span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted small mb-0">No wallet transactions yet. Add money or book a ride using Wallet!</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    function getCookie(name) {
+        for (const c of (document.cookie ? document.cookie.split(";") : [])) {
+            const t = c.trim();
+            if (t.startsWith(name + "=")) return decodeURIComponent(t.substring(name.length + 1));
+        }
+        return null;
+    }
+
+    function showWalletAlert(msg, type = "success") {
+        const el = document.getElementById("walletAlert");
+        if (!el) return;
+        el.className = `alert alert-${type} mb-4`;
+        el.textContent = msg;
+        el.classList.remove("d-none");
+    }
+
+    document.querySelectorAll(".topup-preset").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const input = document.getElementById("topupAmountInput");
+            if (input) input.value = btn.dataset.amt;
+        });
+    });
+
+    document.getElementById("topupBtn")?.addEventListener("click", async () => {
+        const amt = document.getElementById("topupAmountInput")?.value || "0";
+        const resp = await fetch("/api/wallet/topup/", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRFToken": getCookie("csrftoken"),
+            },
+            credentials: "same-origin",
+            body: new URLSearchParams({ amount: amt }).toString(),
+        });
+        const data = await resp.json();
+        if (data.success) {
+            showWalletAlert(data.message, "success");
+            setTimeout(() => window.location.reload(), 650);
+        } else {
+            showWalletAlert(data.message || "Top-up failed.", "danger");
+        }
+    });
+
+    document.getElementById("redeemCoinsBtn")?.addEventListener("click", async () => {
+        const resp = await fetch("/api/wallet/redeem-coins/", {
+            method: "POST",
+            headers: { "X-CSRFToken": getCookie("csrftoken") },
+            credentials: "same-origin",
+        });
+        const data = await resp.json();
+        if (data.success) {
+            showWalletAlert(data.message, "success");
+            setTimeout(() => window.location.reload(), 650);
+        } else {
+            showWalletAlert(data.message || "Unable to redeem coins.", "warning");
+        }
+    });
+
+    document.querySelectorAll(".buy-pass-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+            const resp = await fetch("/api/pass/purchase/", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-CSRFToken": getCookie("csrftoken"),
+                },
+                credentials: "same-origin",
+                body: new URLSearchParams({ plan_code: btn.dataset.code }).toString(),
+            });
+            const data = await resp.json();
+            if (data.success) {
+                showWalletAlert(data.message, "success");
+                setTimeout(() => window.location.reload(), 700);
+            } else {
+                showWalletAlert(data.message || "Pass activation failed.", "danger");
+            }
+        });
+    });
+
+    document.querySelectorAll(".copy-code-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            navigator.clipboard?.writeText(btn.dataset.code);
+            btn.textContent = "Copied!";
+            setTimeout(() => (btn.textContent = "Copy"), 1500);
+        });
+    });
+});
+</script>
+{% endblock %}

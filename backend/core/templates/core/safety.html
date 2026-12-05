@@ -1,0 +1,172 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Safety Center &amp; 24x7 Support | GoFlow{% endblock %}
+
+{% block content %}
+<div class="container py-5" style="max-width: 1080px;">
+    <div class="mb-4">
+        <span class="section-badge-light mb-2">GoFlow Safety Shield</span>
+        <h1 class="h2 fw-extrabold text-navy mb-1">Safety Center &amp; 24x7 Help Desk</h1>
+        <p class="text-muted mb-0">Manage trusted SOS contacts, review emergency logs, and get instant ride or parcel support.</p>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- Safety Commitments -->
+    <div class="row g-3 mb-5">
+        <div class="col-md-4">
+            <div class="p-4 bg-white border rounded-4 shadow-sm h-100">
+                <div class="fs-3 text-orange mb-2"><i class="bi bi-shield-fill-check"></i></div>
+                <h2 class="h5 fw-bold text-navy">Verified Captains</h2>
+                <p class="small text-muted mb-0">Every Captain passes DL, RC, and background verification before going online.</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-4 bg-white border rounded-4 shadow-sm h-100">
+                <div class="fs-3 text-success mb-2"><i class="bi bi-key-fill"></i></div>
+                <h2 class="h5 fw-bold text-navy">4-Digit Start OTP</h2>
+                <p class="small text-muted mb-0">Rides never begin without your personal 4-digit PIN verified by the Captain.</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-4 bg-white border rounded-4 shadow-sm h-100">
+                <div class="fs-3 text-danger mb-2"><i class="bi bi-telephone-outbound-fill"></i></div>
+                <h2 class="h5 fw-bold text-navy">Emergency Helplines</h2>
+                <p class="small text-muted mb-0">National Emergency: <strong>112</strong> • Women Helpline: <strong>1091</strong> • GoFlow Desk: <strong>1800-123-FLOW</strong></p>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-5">
+        <!-- Trusted Emergency Contacts -->
+        <div class="col-lg-6">
+            <div class="card rounded-4 border shadow-sm p-4 h-100">
+                <h2 class="h5 fw-extrabold text-navy mb-3"><i class="bi bi-person-heart text-danger me-2"></i>Trusted SOS Contacts</h2>
+                <form method="post" action="{% url 'safety_center' %}" class="row g-2 mb-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="form_type" value="contact">
+                    <div class="col-md-5">
+                        <input type="text" name="name" class="form-control" placeholder="Contact Name" required>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="tel" name="phone" class="form-control" maxlength="10" placeholder="10-digit phone" required>
+                    </div>
+                    <div class="col-md-3">
+                        <select name="relation" class="form-select">
+                            <option value="Family">Family</option>
+                            <option value="Friend">Friend</option>
+                            <option value="Colleague">Colleague</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary-goflow btn-sm fw-bold">Add Emergency Contact</button>
+                    </div>
+                </form>
+
+                {% if contacts %}
+                    <div class="list-group list-group-flush">
+                        {% for c in contacts %}
+                        <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-bold text-navy">{{ c.name }} <span class="badge bg-light text-dark border ms-1">{{ c.relation }}</span></div>
+                                <div class="small text-muted">{{ c.phone }}</div>
+                            </div>
+                            <form method="post" action="{% url 'delete_emergency_contact' c.id %}" class="m-0">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted small mb-0">No trusted contacts added yet. Add someone who gets notified when you trigger SOS.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 24x7 Support Ticket Form -->
+        <div class="col-lg-6" id="support">
+            <div class="card rounded-4 border shadow-sm p-4 h-100">
+                <h2 class="h5 fw-extrabold text-navy mb-3"><i class="bi bi-headset text-orange me-2"></i>Raise a Support Ticket</h2>
+                <form method="post" action="{% url 'safety_center' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="form_type" value="ticket">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-muted">Category</label>
+                            <select name="category" class="form-select">
+                                <option value="Ride & Fare">Ride &amp; Fare Issue</option>
+                                <option value="Parcel Delivery">Parcel Delivery Issue</option>
+                                <option value="Payment & Wallet">Payment &amp; Wallet</option>
+                                <option value="Captain Feedback">Captain &amp; Safety</option>
+                                <option value="Lost Item">Lost Item</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-muted">Related Ride (Optional)</label>
+                            <select name="ride_id" class="form-select">
+                                <option value="">General Inquiry</option>
+                                {% for r in recent_rides %}
+                                    <option value="{{ r.id }}">#{{ r.id }} • {{ r.ride_type }} ({{ r.pickup_location|truncatechars:20 }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <input type="text" name="subject" class="form-control" placeholder="Brief subject" required>
+                    </div>
+                    <div class="mb-3">
+                        <textarea name="message" class="form-control" rows="3" placeholder="Describe how our team can help..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary-goflow btn-sm fw-bold">Submit Ticket</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tickets & SOS Alerts History -->
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card rounded-4 border shadow-sm p-4">
+                <h3 class="h6 fw-bold text-uppercase text-muted mb-3">Your Support Tickets</h3>
+                {% for t in tickets %}
+                    <div class="border rounded-3 p-3 mb-2">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold text-navy">{{ t.subject }}</span>
+                            <span class="badge bg-info-subtle text-info-emphasis">{{ t.status }}</span>
+                        </div>
+                        <div class="small text-muted">{{ t.category }} • {{ t.created_at|date:"M d, Y" }}</div>
+                    </div>
+                {% empty %}
+                    <p class="small text-muted mb-0">No support tickets submitted.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card rounded-4 border shadow-sm p-4">
+                <h3 class="h6 fw-bold text-uppercase text-muted mb-3">Recent SOS Alerts</h3>
+                {% for a in alerts %}
+                    <div class="border border-danger-subtle rounded-3 p-3 mb-2 bg-danger-subtle">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-bold text-danger">SOS #{{ a.id }}</span>
+                            <span class="badge bg-danger">{{ a.status }}</span>
+                        </div>
+                        <div class="small text-dark">{{ a.note }} ({{ a.location_text }})</div>
+                        <div class="small text-muted">{{ a.created_at|date:"M d, Y • h:i A" }}</div>
+                    </div>
+                {% empty %}
+                    <p class="small text-muted mb-0">No SOS alerts triggered. Stay safe!</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

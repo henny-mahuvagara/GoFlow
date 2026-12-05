@@ -282,9 +282,15 @@
 /* --- 6. Ride Type Grid & Cards --- */
 .ride-type-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 14px;
     margin-bottom: 12px;
+}
+
+@media (min-width: 768px) {
+    .ride-type-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
 }
 
 .ride-type-card {
@@ -292,7 +298,7 @@
     background: #FAFCFE;
     border: 2px solid transparent;
     border-radius: var(--goflow-radius-lg);
-    padding: 20px 16px;
+    padding: 20px 12px 16px 12px;
     text-align: center;
     cursor: pointer;
     user-select: none;
@@ -568,7 +574,7 @@
     color: var(--goflow-navy);
 }
 
-.point-value.placeholder {
+.point-value.is-placeholder {
     color: #94A3B8;
     font-weight: 400;
     font-style: italic;
@@ -751,4 +757,178 @@
         min-height: 48px;
         padding: 12px 18px;
     }
+}
+
+/* --- 10. Rapido Booking Extensions --- */
+.service-mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    background: var(--goflow-surface-subtle);
+    padding: 6px;
+    border-radius: var(--goflow-radius-md);
+    border: 1px solid var(--goflow-border);
+}
+
+.mode-tab-btn {
+    border: none;
+    background: transparent;
+    color: var(--goflow-navy-light);
+    font-weight: 700;
+    font-size: 0.96rem;
+    padding: 11px 14px;
+    border-radius: var(--goflow-radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: var(--goflow-transition);
+}
+
+.mode-tab-btn.active {
+    background: var(--goflow-white);
+    color: var(--goflow-orange);
+    box-shadow: var(--goflow-shadow-sm);
+}
+
+.booking-map-shell {
+    position: relative;
+    border-radius: var(--goflow-radius-lg);
+    overflow: hidden;
+    border: 1.5px solid var(--goflow-border);
+    background: #EFF6FF;
+}
+
+.booking-map-canvas {
+    width: 100%;
+    height: 260px;
+    z-index: 1;
+    background-color: #F8FAFC;
+}
+
+.user-gps-pulse {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #2563EB;
+    border: 3px solid #FFFFFF;
+    box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25);
+}
+
+.booking-map-canvas.map-grid-fallback {
+    background-image:
+        linear-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+    background-size: 28px 28px;
+}
+
+.booking-map-canvas.map-grid-fallback .leaflet-tile-pane {
+    display: none;
+}
+
+.map-route-badge {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    z-index: 400;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--goflow-border);
+    border-radius: var(--goflow-radius-pill);
+    padding: 6px 14px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--goflow-navy);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: var(--goflow-shadow-sm);
+}
+
+.btn-utility-pill {
+    border: 1px solid var(--goflow-border);
+    background: var(--goflow-surface-subtle);
+    color: var(--goflow-navy);
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: var(--goflow-radius-pill);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: var(--goflow-transition);
+}
+
+.btn-utility-pill:hover {
+    border-color: var(--goflow-orange);
+    color: var(--goflow-orange);
+    background: var(--goflow-orange-light);
+}
+
+.saved-places-strip,
+.landmark-chips-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+
+.saved-place-chip,
+.landmark-chip,
+.promo-pill-btn {
+    border: 1px solid var(--goflow-border);
+    background: var(--goflow-white);
+    color: var(--goflow-navy-light);
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: var(--goflow-radius-pill);
+    cursor: pointer;
+    transition: var(--goflow-transition);
+}
+
+.saved-place-chip:hover,
+.landmark-chip:hover,
+.promo-pill-btn:hover {
+    border-color: var(--goflow-orange);
+    background: var(--goflow-orange-light);
+    color: var(--goflow-orange);
+}
+
+.parcel-details-panel {
+    background: #FFFBF7;
+    border: 1.5px dashed #FDBA74;
+    border-radius: var(--goflow-radius-lg);
+    padding: 18px 20px;
+}
+
+.ride-eta-pill {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    background: var(--goflow-green-light);
+    color: #15803D;
+    padding: 2px 7px;
+    border-radius: var(--goflow-radius-pill);
+}
+
+.ride-card-fare {
+    margin-top: 8px;
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: var(--goflow-navy);
+}
+
+.ride-type-card.selected .ride-card-fare {
+    color: var(--goflow-orange);
+}
+
+.success-message.error-state {
+    background-color: #FEF2F2;
+    border-color: #FECACA;
+    color: #B91C1C;
 }

@@ -1,0 +1,235 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Captain Partner Portal | GoFlow{% endblock %}
+
+{% block content %}
+<div class="container py-5" style="max-width: 1100px;">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <span class="section-badge-light mb-2">GoFlow Captain App</span>
+            <h1 class="h2 fw-extrabold text-navy mb-1">Captain Partner Portal</h1>
+            <p class="text-muted mb-0">Accept nearby ride &amp; parcel requests, verify rider OTPs, and track earnings.</p>
+        </div>
+        {% if captain %}
+        <button type="button" id="toggleOnlineBtn"
+                class="btn {% if captain.is_online %}btn-success{% else %}btn-secondary{% endif %} fw-bold px-4 py-2 rounded-pill">
+            <i class="bi bi-broadcast me-1"></i>
+            <span id="onlineStatusLabel">{% if captain.is_online %}Online • Accepting Rides{% else %}Offline{% endif %}</span>
+        </button>
+        {% endif %}
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div id="captainAlert" class="alert d-none mb-4" role="alert"></div>
+
+    {% if not captain %}
+    <!-- Captain Onboarding Card -->
+    <div class="card rounded-4 border shadow-sm p-4 p-md-5 mx-auto" style="max-width: 680px;">
+        <h2 class="h4 fw-extrabold text-navy mb-2">Register as a GoFlow Captain</h2>
+        <p class="text-muted small mb-4">Start earning on your Bike, Auto, Car, or Parcel courier vehicle.</p>
+        <form method="post" action="{% url 'captain_portal' %}">
+            {% csrf_token %}
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small">Full Name</label>
+                    <input type="text" name="full_name" class="form-control" required value="{{ user.username }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small">10-Digit Mobile</label>
+                    <input type="tel" name="phone" class="form-control" maxlength="10" required placeholder="9876543210">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small">Vehicle Category</label>
+                    <select name="vehicle_type" class="form-select" required>
+                        <option value="GoBike">GoBike (2-Wheeler)</option>
+                        <option value="GoAuto">GoAuto (3-Wheeler)</option>
+                        <option value="GoCar">GoCar (Cab)</option>
+                        <option value="GoParcel">GoParcel (Courier)</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small">Vehicle Model</label>
+                    <input type="text" name="vehicle_model" class="form-control" required placeholder="e.g. Honda Activa 6G">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small">Registration Plate</label>
+                    <input type="text" name="vehicle_number" class="form-control text-uppercase" required placeholder="KA-01-GF-1234">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small">Driving License No.</label>
+                    <input type="text" name="license_number" class="form-control text-uppercase" required placeholder="KA01-20260012345">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary-goflow mt-4 w-100">Activate Captain Account</button>
+        </form>
+    </div>
+    {% else %}
+    <!-- Captain Stats -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="p-3 bg-white border rounded-4 shadow-sm">
+                <div class="small text-muted fw-bold text-uppercase">Total Earnings</div>
+                <div class="h3 fw-extrabold text-navy mb-0">₹{{ captain.total_earnings|floatformat:0 }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-3 bg-white border rounded-4 shadow-sm">
+                <div class="small text-muted fw-bold text-uppercase">Completed Trips</div>
+                <div class="h3 fw-extrabold text-navy mb-0">{{ captain.total_rides }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-3 bg-white border rounded-4 shadow-sm">
+                <div class="small text-muted fw-bold text-uppercase">Captain Rating</div>
+                <div class="h3 fw-extrabold text-orange mb-0"><i class="bi bi-star-fill text-warning me-1"></i>{{ captain.rating }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-3 bg-white border rounded-4 shadow-sm">
+                <div class="small text-muted fw-bold text-uppercase">Vehicle</div>
+                <div class="fw-extrabold text-navy">{{ captain.vehicle_type }}</div>
+                <div class="small text-muted">{{ captain.vehicle_number }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- My Active Assigned Trips -->
+        <div class="col-lg-6">
+            <div class="card rounded-4 border shadow-sm p-4 h-100">
+                <h2 class="h5 fw-extrabold text-navy mb-3">Active Assigned Trips</h2>
+                {% for ride in my_active_trips %}
+                <div class="border rounded-3 p-3 mb-3 bg-light">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold text-navy">#{{ ride.id }} • {{ ride.ride_type }}</span>
+                        <span class="badge bg-dark">{{ ride.status }}</span>
+                    </div>
+                    <div class="small mb-2">
+                        <div><strong>Rider:</strong> {{ ride.customer_name }} ({{ ride.phone }})</div>
+                        <div><strong>From:</strong> {{ ride.pickup_location }}</div>
+                        <div><strong>To:</strong> {{ ride.destination }}</div>
+                        <div><strong>Fare:</strong> ₹{{ ride.total_fare }} ({{ ride.distance_km }} km)</div>
+                    </div>
+                    {% if ride.status == 'Confirmed' %}
+                        <button type="button" class="btn btn-sm btn-primary-goflow captain-action-btn"
+                                data-ride-id="{{ ride.id }}" data-action="arrive">
+                            Mark Arrived at Pickup
+                        </button>
+                    {% elif ride.status == 'Arrived' %}
+                        <div class="input-group input-group-sm">
+                            <input type="text" maxlength="4" class="form-control otp-verify-input"
+                                   id="otp-input-{{ ride.id }}" placeholder="Enter Rider 4-digit OTP">
+                            <button type="button" class="btn btn-success fw-bold captain-action-btn"
+                                    data-ride-id="{{ ride.id }}" data-action="start">
+                                Verify OTP &amp; Start
+                            </button>
+                        </div>
+                    {% elif ride.status == 'In Progress' %}
+                        <button type="button" class="btn btn-sm btn-success fw-bold captain-action-btn"
+                                data-ride-id="{{ ride.id }}" data-action="complete">
+                            Complete Trip &amp; Collect ₹{{ ride.total_fare }}
+                        </button>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <p class="text-muted small mb-0">No active trips right now. Accept a request from the dispatch queue!</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Incoming Open Ride Requests -->
+        <div class="col-lg-6">
+            <div class="card rounded-4 border shadow-sm p-4 h-100">
+                <h2 class="h5 fw-extrabold text-navy mb-3">Nearby Dispatch Queue</h2>
+                {% for req in open_requests %}
+                <div class="border rounded-3 p-3 mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold text-navy">{{ req.ride_type }} (#{{ req.id }})</span>
+                        <span class="fw-extrabold text-orange">₹{{ req.total_fare }}</span>
+                    </div>
+                    <div class="small text-muted mb-2">
+                        <div><strong>Pickup:</strong> {{ req.pickup_location }}</div>
+                        <div><strong>Drop:</strong> {{ req.destination }}</div>
+                        <div><strong>Distance:</strong> {{ req.distance_km }} km</div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-dark fw-bold captain-action-btn"
+                            data-ride-id="{{ req.id }}" data-action="accept">
+                        Accept Request
+                    </button>
+                </div>
+                {% empty %}
+                <p class="text-muted small mb-0">No pending unassigned requests at the moment.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    function getCookie(name) {
+        for (const c of (document.cookie ? document.cookie.split(";") : [])) {
+            const t = c.trim();
+            if (t.startsWith(name + "=")) return decodeURIComponent(t.substring(name.length + 1));
+        }
+        return null;
+    }
+
+    function showCaptainAlert(msg, type = "success") {
+        const el = document.getElementById("captainAlert");
+        if (!el) return;
+        el.className = `alert alert-${type} mb-4`;
+        el.textContent = msg;
+        el.classList.remove("d-none");
+    }
+
+    document.getElementById("toggleOnlineBtn")?.addEventListener("click", async () => {
+        const resp = await fetch("/api/captain/toggle-online/", {
+            method: "POST",
+            headers: { "X-CSRFToken": getCookie("csrftoken") },
+            credentials: "same-origin",
+        });
+        const data = await resp.json();
+        if (data.success) window.location.reload();
+    });
+
+    document.querySelectorAll(".captain-action-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+            const rideId = btn.dataset.rideId;
+            const action = btn.dataset.action;
+            const body = { action };
+            if (action === "start") {
+                body.otp_pin = document.getElementById(`otp-input-${rideId}`)?.value.trim() || "";
+            }
+            const resp = await fetch(`/api/captain/rides/${rideId}/action/`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-CSRFToken": getCookie("csrftoken"),
+                },
+                credentials: "same-origin",
+                body: new URLSearchParams(body).toString(),
+            });
+            const data = await resp.json();
+            if (data.success) {
+                showCaptainAlert(data.message, "success");
+                setTimeout(() => window.location.reload(), 650);
+            } else {
+                showCaptainAlert(data.message || "Action failed.", "danger");
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

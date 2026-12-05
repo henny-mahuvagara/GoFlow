@@ -1,251 +1,436 @@
-﻿{% extends 'core/base.html' %}
+{% extends 'core/base.html' %}
 {% load static %}
 
-{% block title %}Book a Ride | GoFlow Mobility{% endblock %}
+{% block title %}Book a Ride or Parcel | GoFlow Mobility{% endblock %}
 
 {% block body_class %}booking-page-body{% endblock %}
 
 {% block extra_css %}
-    <link rel="stylesheet" href="{% static 'css/booking.css' %}">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <link rel="stylesheet" href="{% static 'css/booking.css' %}?v=2.2">
 {% endblock %}
 
 {% block content %}
-    <!-- Main Booking Section -->
-    <section id="book-ride" class="booking-section">
-        <div class="container">
+<section id="book-ride" class="booking-section">
+    <div class="container">
 
-            <!-- Page Header -->
-            <div class="booking-page-header text-center mb-5">
-                <h1 class="page-title fw-extrabold mb-3">Book a Ride</h1>
-                <p class="page-subtitle text-muted mx-auto" style="max-width: 400px; font-size: 1.1rem;">
-                    Your journey starts here. Enter your details and choose your ride.
-                </p>
-            </div>
+        <!-- Page Header -->
+        <div class="booking-page-header text-center mb-4">
+            <span class="section-badge-light mb-2">Instant Dispatch</span>
+            <h1 class="page-title fw-extrabold mb-2">Book a Ride or Parcel</h1>
+            <p class="page-subtitle text-muted mx-auto" style="max-width: 520px;">
+                Live route preview, transparent fares, Power Pass savings, and 4-digit OTP safety.
+            </p>
+        </div>
 
-            <!-- Main Grid: Booking Form & Ride Summary -->
-            <div class="row g-4 align-items-start justify-content-center">
+        <div class="row g-4 align-items-start justify-content-center">
 
-                <!-- Left Column: Form Card -->
-                <div class="col-lg-7 col-xl-7">
-                    <div class="booking-card">
+            <!-- Left Column: Booking Form & Interactive Map -->
+            <div class="col-lg-7 col-xl-7">
+                <div class="booking-card">
 
-                        <div class="card-header-clean mb-4 border-0 pb-0">
-                            <h2 class="card-title fw-bold mb-1 fs-3">Where are you going?</h2>
-                            <p class="card-subtitle text-muted mb-0">Enter your pickup and destination.</p>
+                    <!-- Service Mode Switcher (Ride vs Parcel) -->
+                    <div class="service-mode-tabs mb-4" role="tablist" aria-label="Service Mode">
+                        <button type="button" class="mode-tab-btn {% if prefill_mode != 'parcel' %}active{% endif %}"
+                                id="modeTabRide" data-mode="ride" role="tab">
+                            <i class="bi bi-bicycle"></i>
+                            <span>Book a Ride</span>
+                        </button>
+                        <button type="button" class="mode-tab-btn {% if prefill_mode == 'parcel' %}active{% endif %}"
+                                id="modeTabParcel" data-mode="parcel" role="tab">
+                            <i class="bi bi-box-seam-fill"></i>
+                            <span>Send a Parcel</span>
+                        </button>
+                    </div>
+
+                    <!-- Interactive Route Map -->
+                    <div class="booking-map-shell mb-4">
+                        <div id="bookingMap" class="booking-map-canvas" aria-label="Interactive Route Map"></div>
+                        <div class="map-route-badge" id="mapRouteBadge">
+                            <i class="bi bi-signpost-split text-orange"></i>
+                            <span id="mapDistanceLabel">Detecting your current location...</span>
+                        </div>
+                    </div>
+
+                    <form id="rideBookingForm" novalidate>
+                        <input type="hidden" id="serviceCategory" name="service_category" value="{{ prefill_mode }}">
+                        <input type="hidden" id="pickupLat" name="pickup_lat" value="">
+                        <input type="hidden" id="pickupLng" name="pickup_lng" value="">
+                        <input type="hidden" id="destLat" name="dest_lat" value="">
+                        <input type="hidden" id="destLng" name="dest_lng" value="">
+
+                        <!-- Step 01: Passenger -->
+                        <div class="form-step-indicator mb-3">
+                            <span class="step-num">01</span>
+                            <span class="step-label">Passenger / Sender Details</span>
                         </div>
 
-                        <!-- Ride Booking Form (Preserving original ID, names, IDs & validation targets) -->
-                        <form id="rideBookingForm" novalidate>
-
-                            <!-- Section: Rider Information -->
-                            <div class="form-step-indicator mb-3 mt-4">
-                                <span class="step-num">01</span>
-                                <span class="step-label">Passenger</span>
-                            </div>
-
-                            <div class="row g-3 mb-4">
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="fullName" class="form-label-custom">
-                                            Full Name <span class="required-star">*</span>
-                                        </label>
-                                        <div class="input-icon-wrapper">
-                                            <i class="bi bi-person input-icon"></i>
-                                            <input type="text" id="fullName" name="fullName" class="form-control-custom"
-                                                placeholder="Enter your full name" autocomplete="name">
-                                        </div>
-                                        <small id="nameError" class="error-text"></small>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="fullName" class="form-label-custom">
+                                        Full Name <span class="required-star">*</span>
+                                    </label>
+                                    <div class="input-icon-wrapper">
+                                        <i class="bi bi-person input-icon"></i>
+                                        <input type="text" id="fullName" name="fullName" class="form-control-custom"
+                                            placeholder="Enter your full name" autocomplete="name"
+                                            value="{{ profile.full_name|default:user.username }}">
                                     </div>
-                                </div>
-
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="phone" class="form-label-custom">
-                                            Phone Number <span class="required-star">*</span>
-                                        </label>
-                                        <div class="input-icon-wrapper">
-                                            <i class="bi bi-telephone input-icon"></i>
-                                            <input type="tel" id="phone" name="phone" class="form-control-custom"
-                                                placeholder="Enter 10-digit phone number" autocomplete="tel">
-                                        </div>
-                                        <small id="phoneError" class="error-text"></small>
-                                    </div>
+                                    <small id="nameError" class="error-text"></small>
                                 </div>
                             </div>
 
-                            <!-- Section: Journey Route -->
-                            <div class="form-step-indicator mb-3 mt-5">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="phone" class="form-label-custom">
+                                        Phone Number <span class="required-star">*</span>
+                                    </label>
+                                    <div class="input-icon-wrapper">
+                                        <i class="bi bi-telephone input-icon"></i>
+                                        <input type="tel" id="phone" name="phone" class="form-control-custom"
+                                            placeholder="Enter 10-digit phone number" autocomplete="tel"
+                                            value="{{ profile.phone }}">
+                                    </div>
+                                    <small id="phoneError" class="error-text"></small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 02: Route -->
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 mt-4">
+                            <div class="form-step-indicator">
                                 <span class="step-num">02</span>
-                                <span class="step-label">Route</span>
+                                <span class="step-label">Pickup &amp; Destination</span>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn-utility-pill" id="useCurrentLocationBtn" title="Use Current GPS Location">
+                                    <i class="bi bi-crosshair"></i> Locate Me
+                                </button>
+                                <button type="button" class="btn-utility-pill" id="swapLocationsBtn" title="Swap Pickup and Destination">
+                                    <i class="bi bi-arrow-down-up"></i> Swap
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Saved Places Quick Chips -->
+                        {% if saved_places %}
+                        <div class="saved-places-strip mb-3">
+                            <span class="small fw-bold text-muted me-1"><i class="bi bi-bookmark-star-fill text-orange"></i> Saved:</span>
+                            {% for place in saved_places %}
+                                <button type="button" class="saved-place-chip"
+                                        data-address="{{ place.address }}"
+                                        data-lat="{{ place.lat }}"
+                                        data-lng="{{ place.lng }}">
+                                    {{ place.label }}
+                                </button>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+
+                        <div class="route-container-clean mb-3">
+                            <div class="route-visual-track-clean">
+                                <div class="route-dot-clean pickup-dot-clean" title="Pickup Point"></div>
+                                <div class="route-line-clean"></div>
+                                <div class="route-dot-clean dest-dot-clean" title="Destination Point"></div>
                             </div>
 
-                            <div class="route-container-clean mb-4">
-                                <div class="route-visual-track-clean">
-                                    <div class="route-dot-clean pickup-dot-clean" title="Pickup Point"></div>
-                                    <div class="route-line-clean"></div>
-                                    <div class="route-dot-clean dest-dot-clean" title="Destination Point"></div>
+                            <div class="route-inputs-clean w-100">
+                                <div class="form-group mb-3">
+                                    <label for="pickup" class="form-label-custom">Pickup Location <span class="required-star">*</span></label>
+                                    <div class="input-icon-wrapper">
+                                        <i class="bi bi-geo-alt input-icon"></i>
+                                        <input type="text" id="pickup" name="pickup" class="form-control-custom form-control-lg"
+                                            placeholder="Enter pickup address or landmark" list="landmarksDatalist"
+                                            value="{{ prefill_pickup }}">
+                                    </div>
+                                    <small id="pickupError" class="error-text"></small>
                                 </div>
 
-                                <div class="route-inputs-clean w-100">
-                                    <!-- Pickup Location -->
-                                    <div class="form-group mb-4">
-                                        <label for="pickup" class="form-label-custom">Pickup</label>
-                                        <div class="input-icon-wrapper">
-                                            <i class="bi bi-geo-alt input-icon"></i>
-                                            <input type="text" id="pickup" name="pickup" class="form-control-custom form-control-lg"
-                                                placeholder="Enter pickup location">
-                                        </div>
-                                        <small id="pickupError" class="error-text"></small>
+                                <div class="form-group">
+                                    <label for="destination" class="form-label-custom">Drop Destination <span class="required-star">*</span></label>
+                                    <div class="input-icon-wrapper">
+                                        <i class="bi bi-geo-alt-fill input-icon text-orange"></i>
+                                        <input type="text" id="destination" name="destination" class="form-control-custom form-control-lg"
+                                            placeholder="Where are you going?" list="landmarksDatalist"
+                                            value="{{ prefill_dest }}">
                                     </div>
-
-                                    <!-- Destination -->
-                                    <div class="form-group">
-                                        <label for="destination" class="form-label-custom">Destination</label>
-                                        <div class="input-icon-wrapper">
-                                            <i class="bi bi-geo-alt-fill input-icon text-orange"></i>
-                                            <input type="text" id="destination" name="destination" class="form-control-custom form-control-lg"
-                                                placeholder="Enter destination">
-                                        </div>
-                                        <small id="destinationError" class="error-text"></small>
-                                    </div>
+                                    <small id="destinationError" class="error-text"></small>
                                 </div>
                             </div>
+                        </div>
 
-                            <!-- Section: Ride Type -->
-                            <div class="form-step-indicator mb-3 mt-5">
-                                <span class="step-num">03</span>
-                                <span class="step-label">Choose Your Ride</span>
+                        <datalist id="landmarksDatalist"></datalist>
+
+                        <!-- Quick City Landmarks -->
+                        <div class="landmark-chips-row mb-4" id="landmarkChipsRow"></div>
+
+                        <!-- Parcel Details Section (Visible in Parcel mode) -->
+                        <div id="parcelDetailsPanel" class="parcel-details-panel mb-4 {% if prefill_mode != 'parcel' %}d-none{% endif %}">
+                            <div class="form-step-indicator mb-3">
+                                <span class="step-num">02B</span>
+                                <span class="step-label">Parcel Receiver &amp; Package Info</span>
                             </div>
-
-                            <div class="form-group mb-2">
-
-                                <!-- Visual Ride Type Cards -->
-                                <div class="ride-type-grid" id="rideTypeCardGrid" role="radiogroup" aria-label="Ride Tier Options">
-                                    <div class="ride-type-card" data-value="bike" tabindex="0" role="radio" aria-checked="false">
-                                        <div class="ride-card-icon">
-                                            <i class="bi bi-bicycle"></i>
-                                        </div>
-                                        <div class="ride-card-info">
-                                            <div class="ride-card-title">GoBike</div>
-                                            <div class="ride-card-subtitle">Quick &amp; economical</div>
-                                            <div class="ride-card-meta">1 Seat</div>
-                                        </div>
-                                    </div>
-
-                                    <div class="ride-type-card" data-value="auto" tabindex="0" role="radio" aria-checked="false">
-                                        <div class="ride-card-icon">
-                                            <i class="bi bi-fuel-pump-fill"></i>
-                                        </div>
-                                        <div class="ride-card-info">
-                                            <div class="ride-card-title">GoAuto</div>
-                                            <div class="ride-card-subtitle">Easy city transit</div>
-                                            <div class="ride-card-meta">3 Seats</div>
-                                        </div>
-                                    </div>
-
-                                    <div class="ride-type-card" data-value="car" tabindex="0" role="radio" aria-checked="false">
-                                        <div class="ride-card-icon">
-                                            <i class="bi bi-car-front-fill"></i>
-                                        </div>
-                                        <div class="ride-card-info">
-                                            <div class="ride-card-title">GoCar</div>
-                                            <div class="ride-card-subtitle">Comfortable ride</div>
-                                            <div class="ride-card-meta">4 Seats</div>
-                                        </div>
-                                    </div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="receiverName" class="form-label-custom">Receiver Name <span class="required-star">*</span></label>
+                                    <input type="text" id="receiverName" name="receiver_name" class="form-control-custom ps-3"
+                                           placeholder="Who will receive the parcel?">
+                                    <small id="receiverNameError" class="error-text"></small>
                                 </div>
-
-                                <!-- Native Dropdown for full compatibility & accessibility (synchronized with cards) -->
-                                <div class="mt-2">
-                                    <select id="rideType" name="rideType" class="form-select-custom">
-                                        <option value="">Select ride type</option>
-                                        <option value="bike">GoBike</option>
-                                        <option value="car">GoCar</option>
-                                        <option value="auto">GoAuto</option>
+                                <div class="col-md-6">
+                                    <label for="receiverPhone" class="form-label-custom">Receiver Phone <span class="required-star">*</span></label>
+                                    <input type="tel" id="receiverPhone" name="receiver_phone" class="form-control-custom ps-3"
+                                           placeholder="10-digit receiver mobile">
+                                    <small id="receiverPhoneError" class="error-text"></small>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="packageType" class="form-label-custom">Package Category</label>
+                                    <select id="packageType" name="package_type" class="form-select-custom">
+                                        <option value="Documents">Documents &amp; Keys</option>
+                                        <option value="Food & Groceries">Food &amp; Groceries</option>
+                                        <option value="Electronics">Electronics</option>
+                                        <option value="Clothing">Clothing &amp; Gifts</option>
+                                        <option value="Fragile / Other">Fragile / Other</option>
                                     </select>
                                 </div>
+                                <div class="col-md-6">
+                                    <label for="packageWeight" class="form-label-custom">Approx. Weight (kg, max 10)</label>
+                                    <input type="number" id="packageWeight" name="package_weight_kg" class="form-control-custom ps-3"
+                                           min="0.5" max="10" step="0.5" value="1.5">
+                                </div>
+                                <div class="col-12">
+                                    <label for="deliveryNotes" class="form-label-custom">Delivery Instructions (Optional)</label>
+                                    <input type="text" id="deliveryNotes" name="delivery_notes" class="form-control-custom ps-3"
+                                           placeholder="e.g., Hand over at reception gate, call on arrival">
+                                </div>
+                            </div>
+                        </div>
 
-                                <small id="rideTypeError" class="error-text"></small>
+                        <!-- Step 03: Choose Vehicle Tier -->
+                        <div class="form-step-indicator mb-3 mt-4">
+                            <span class="step-num">03</span>
+                            <span class="step-label">Choose Your Vehicle</span>
+                        </div>
+
+                        <div class="form-group mb-4">
+                            <div class="ride-type-grid" id="rideTypeCardGrid" role="radiogroup" aria-label="Ride Tier Options">
+                                <div class="ride-type-card" data-value="bike" tabindex="0" role="radio" aria-checked="false">
+                                    <div class="ride-eta-pill" id="eta-bike">2 min</div>
+                                    <div class="ride-card-icon"><i class="bi bi-bicycle"></i></div>
+                                    <div class="ride-card-info">
+                                        <div class="ride-card-title">GoBike</div>
+                                        <div class="ride-card-subtitle">Quick &amp; economical</div>
+                                        <div class="ride-card-meta">1 Seat</div>
+                                    </div>
+                                    <div class="ride-card-fare" id="fare-bike">₹ --</div>
+                                </div>
+
+                                <div class="ride-type-card" data-value="auto" tabindex="0" role="radio" aria-checked="false">
+                                    <div class="ride-eta-pill" id="eta-auto">4 min</div>
+                                    <div class="ride-card-icon"><i class="bi bi-fuel-pump-fill"></i></div>
+                                    <div class="ride-card-info">
+                                        <div class="ride-card-title">GoAuto</div>
+                                        <div class="ride-card-subtitle">Easy city transit</div>
+                                        <div class="ride-card-meta">3 Seats</div>
+                                    </div>
+                                    <div class="ride-card-fare" id="fare-auto">₹ --</div>
+                                </div>
+
+                                <div class="ride-type-card" data-value="car" tabindex="0" role="radio" aria-checked="false">
+                                    <div class="ride-eta-pill" id="eta-car">5 min</div>
+                                    <div class="ride-card-icon"><i class="bi bi-car-front-fill"></i></div>
+                                    <div class="ride-card-info">
+                                        <div class="ride-card-title">GoCar</div>
+                                        <div class="ride-card-subtitle">Comfortable AC cab</div>
+                                        <div class="ride-card-meta">4 Seats</div>
+                                    </div>
+                                    <div class="ride-card-fare" id="fare-car">₹ --</div>
+                                </div>
+
+                                <div class="ride-type-card" data-value="parcel" tabindex="0" role="radio" aria-checked="false">
+                                    <div class="ride-eta-pill" id="eta-parcel">3 min</div>
+                                    <div class="ride-card-icon"><i class="bi bi-box-seam-fill"></i></div>
+                                    <div class="ride-card-info">
+                                        <div class="ride-card-title">GoParcel</div>
+                                        <div class="ride-card-subtitle">Express delivery</div>
+                                        <div class="ride-card-meta">Up to 10 kg</div>
+                                    </div>
+                                    <div class="ride-card-fare" id="fare-parcel">₹ --</div>
+                                </div>
                             </div>
 
-                            <!-- Success Notification (Preserves original ID) -->
-                            <p id="successMessage" class="success-message" role="alert" aria-live="polite"></p>
+                            <div class="mt-2">
+                                <select id="rideType" name="rideType" class="form-select-custom">
+                                    <option value="">Select ride type</option>
+                                    <option value="bike">GoBike</option>
+                                    <option value="auto">GoAuto</option>
+                                    <option value="car">GoCar</option>
+                                    <option value="parcel">GoParcel</option>
+                                </select>
+                            </div>
 
-                        </form>
+                            <small id="rideTypeError" class="error-text"></small>
+                        </div>
 
+                        <!-- Step 04: Schedule & Payment -->
+                        <div class="form-step-indicator mb-3">
+                            <span class="step-num">04</span>
+                            <span class="step-label">Schedule &amp; Payment</span>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="scheduleToggle" class="form-label-custom">Pickup Timing</label>
+                                <select id="scheduleToggle" class="form-select-custom">
+                                    <option value="now" selected>Ride Now (Instant Dispatch)</option>
+                                    <option value="later">Schedule for Later</option>
+                                </select>
+                                <input type="datetime-local" id="scheduledFor" name="scheduled_for"
+                                       class="form-select-custom mt-2 d-none">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="paymentMethod" class="form-label-custom">Payment Mode</label>
+                                <select id="paymentMethod" name="payment_method" class="form-select-custom">
+                                    <option value="cash" {% if profile.preferred_payment == 'cash' %}selected{% endif %}>Cash on Drop</option>
+                                    <option value="wallet" {% if profile.preferred_payment == 'wallet' %}selected{% endif %}>
+                                        GoFlow Wallet (₹{{ profile.wallet_balance|floatformat:0 }} avail.)
+                                    </option>
+                                    <option value="upi" {% if profile.preferred_payment == 'upi' %}selected{% endif %}>UPI (GPay / PhonePe / Paytm)</option>
+                                    <option value="card" {% if profile.preferred_payment == 'card' %}selected{% endif %}>Debit / Credit Card</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Booking Result Notification -->
+                        <div id="successMessage" class="success-message" role="alert" aria-live="polite"></div>
+
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Column: Ride Summary, Offers & Checkout -->
+            <div class="col-lg-5 col-xl-5">
+                <aside class="ride-summary-card" aria-label="Ride Summary">
+
+                    <div class="summary-header d-flex justify-content-between align-items-center mb-4">
+                        <h3 class="summary-title fw-bold mb-0 fs-4">Trip Summary</h3>
+                        <span class="summary-status-badge">
+                            <span class="status-indicator-dot"></span> Live Quote
+                        </span>
                     </div>
-                </div>
 
-                <!-- Right Column: Ride Summary Panel -->
-                <div class="col-lg-5 col-xl-5">
-                    <aside class="ride-summary-card" aria-label="Ride Summary">
-
-                        <div class="summary-header mb-4">
-                            <h3 class="summary-title fw-bold mb-0 fs-4">Your Ride</h3>
-                        </div>
-
-                        <!-- Route Summary Tracking -->
-                        <div class="summary-section mb-4">
-                            <h4 class="summary-section-title text-muted text-uppercase fw-bold small mb-3 letter-spacing-1">Your Journey</h4>
-                            <div class="summary-route-simple">
-                                <div class="summary-point d-flex align-items-start gap-3 mb-3">
-                                    <i class="bi bi-circle-fill text-success small mt-1"></i>
-                                    <span class="point-value fw-semibold" id="summaryPickup">Where should we pick you up?</span>
+                    <!-- Route Summary -->
+                    <div class="summary-section mb-4">
+                        <div class="summary-route-timeline">
+                            <div class="timeline-connecting-track"></div>
+                            <div class="summary-route-point">
+                                <span class="timeline-dot pickup"></span>
+                                <div class="point-details">
+                                    <span class="point-label">PICKUP</span>
+                                    <span class="point-value is-placeholder" id="summaryPickup">Where should we pick you up?</span>
                                 </div>
-                                <div class="summary-point d-flex align-items-start gap-3">
-                                    <i class="bi bi-circle-fill text-orange small mt-1"></i>
-                                    <span class="point-value fw-semibold" id="summaryDestination">Where are you going?</span>
+                            </div>
+                            <div class="summary-route-point">
+                                <span class="timeline-dot dest"></span>
+                                <div class="point-details">
+                                    <span class="point-label">DESTINATION</span>
+                                    <span class="point-value is-placeholder mb-0" id="summaryDestination">Where are you going?</span>
                                 </div>
                             </div>
                         </div>
+                    </div>
 
-                        <!-- Selected Vehicle Tier -->
-                        <div class="summary-section mb-4 pt-4 border-top">
-                            <h4 class="summary-section-title text-muted text-uppercase fw-bold small mb-3 letter-spacing-1">Vehicle</h4>
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="vehicle-preview-icon" id="summaryVehicleIcon">
-                                    <i class="bi bi-compass"></i>
-                                </div>
-                                <div class="vehicle-preview-details">
-                                    <div class="vehicle-preview-tier fw-bold fs-5 text-navy" id="summaryRideType">Select a ride tier</div>
-                                    <div class="vehicle-preview-desc text-muted small" id="summaryRideDesc">Choose Bike, Auto, or Car</div>
-                                </div>
+                    <!-- Selected Vehicle -->
+                    <div class="summary-section mb-4 pt-3 border-top">
+                        <div class="vehicle-preview-box">
+                            <div class="vehicle-preview-icon" id="summaryVehicleIcon">
+                                <i class="bi bi-compass"></i>
+                            </div>
+                            <div class="vehicle-preview-details flex-grow-1">
+                                <div class="vehicle-preview-tier fw-bold fs-5 text-navy" id="summaryRideType">Select a ride tier</div>
+                                <div class="vehicle-preview-desc text-muted small" id="summaryRideDesc">Choose Bike, Auto, Car, or Parcel</div>
+                            </div>
+                            <div class="text-end">
+                                <div class="small fw-bold text-navy" id="summaryDistance">-- km</div>
+                                <div class="small text-muted" id="summaryEta">-- min</div>
                             </div>
                         </div>
+                    </div>
 
-                        <!-- Estimated Fare Section -->
-                        <div class="summary-section mb-4 pt-4 border-top">
-                            <div class="d-flex justify-content-between align-items-end mb-1">
-                                <h4 class="summary-section-title text-muted text-uppercase fw-bold small mb-0 letter-spacing-1">Estimated Fare</h4>
-                                <span class="fare-value text-orange fw-extrabold fs-2 lh-1" id="summaryFare">&#8377; --</span>
-                            </div>
-                            <div class="text-muted small mt-2">
-                                Fare calculated after confirmation
-                            </div>
+                    <!-- Promo Code & Power Pass -->
+                    <div class="summary-section mb-4 pt-3 border-top">
+                        <label for="promoCodeInput" class="form-label-custom mb-2">
+                            <i class="bi bi-tag-fill text-orange me-1"></i> Offers &amp; Promo Code
+                        </label>
+                        <div class="input-group mb-2">
+                            <input type="text" id="promoCodeInput" class="form-control text-uppercase fw-bold"
+                                   placeholder="Enter code (e.g. GOFIRST)">
+                            <button type="button" class="btn btn-outline-dark fw-bold" id="applyPromoBtn">Apply</button>
                         </div>
-
-                        <!-- Primary CTA Button -->
-                        <button type="submit" form="rideBookingForm" class="booking-btn w-100 mt-4" id="submitRideBtn">
-                            <span>Confirm &amp; Book Ride</span>
-                            <i class="bi bi-arrow-right fw-bold"></i>
-                        </button>
-
-                        <!-- Trust & Safety Highlights -->
-                        <div class="d-flex justify-content-center gap-4 mt-4 text-muted small fw-semibold">
-                            <span><i class="bi bi-check-circle-fill text-success me-1"></i> Verified drivers</span>
-                            <span><i class="bi bi-shield-lock-fill text-orange me-1"></i> Secure booking</span>
+                        <div id="promoFeedback" class="small fw-semibold mb-2"></div>
+                        <div class="d-flex flex-wrap gap-1">
+                            {% for c in coupons %}
+                                <button type="button" class="promo-pill-btn" data-code="{{ c.code }}">
+                                    {{ c.code }}
+                                </button>
+                            {% endfor %}
                         </div>
+                        {% if active_passes %}
+                            <div class="alert alert-success py-2 px-3 mt-2 mb-0 small fw-semibold">
+                                <i class="bi bi-lightning-charge-fill me-1"></i>
+                                Active Pass: <strong>{{ active_passes.0.plan_name }}</strong> ({{ active_passes.0.discount_percent }}% off auto-applied!)
+                            </div>
+                        {% endif %}
+                    </div>
 
-                    </aside>
-                </div>
+                    <!-- Itemized Fare Breakdown -->
+                    <div class="summary-fare-box mb-4">
+                        <div class="d-flex justify-content-between small mb-1 text-muted">
+                            <span>Base Fare</span>
+                            <span id="breakdownBase">₹ --</span>
+                        </div>
+                        <div class="d-flex justify-content-between small mb-1 text-muted">
+                            <span>Distance &amp; Time Charge</span>
+                            <span id="breakdownDistance">₹ --</span>
+                        </div>
+                        <div class="d-flex justify-content-between small mb-2 text-success fw-semibold d-none" id="breakdownDiscountRow">
+                            <span>Pass / Promo Discount</span>
+                            <span id="breakdownDiscount">- ₹ 0</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-end pt-2 border-top border-warning-subtle">
+                            <span class="fare-label">Total Estimated Fare</span>
+                            <span class="fare-value text-orange fw-extrabold fs-2 lh-1" id="summaryFare">&#8377; --</span>
+                        </div>
+                        <div class="fare-note mt-2">
+                            Upfront fixed fare • Pay via Cash, Wallet, UPI or Card
+                        </div>
+                    </div>
 
+                    <!-- Primary CTA Button -->
+                    <button type="submit" form="rideBookingForm" class="booking-btn w-100" id="submitRideBtn">
+                        <span>Confirm &amp; Book Now</span>
+                        <i class="bi bi-arrow-right fw-bold"></i>
+                    </button>
+
+                    <!-- Trust & Safety Highlights -->
+                    <div class="d-flex justify-content-center gap-4 mt-4 text-muted small fw-semibold flex-wrap">
+                        <span><i class="bi bi-key-fill text-orange me-1"></i> 4-Digit Start PIN</span>
+                        <span><i class="bi bi-shield-lock-fill text-success me-1"></i> 24x7 SOS Ready</span>
+                    </div>
+
+                </aside>
             </div>
 
         </div>
-    </section>
+    </div>
+</section>
 {% endblock %}
 
 {% block extra_js %}
-    <!-- Custom Booking Script -->
-    <script src="{% static 'js/booking.js' %}" defer></script>
+    <script>
+        window.GOFLOW_LANDMARKS = {{ landmarks_json|safe }};
+    </script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="{% static 'js/booking.js' %}?v=2.2" defer></script>
 {% endblock %}

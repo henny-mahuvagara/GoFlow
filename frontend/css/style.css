@@ -975,3 +975,76 @@ a.nav-auth-signup.active,
         scroll-behavior: auto !important;
     }
 }
+
+/* --- 16. Rapido-style Quick Booking Bar & Shared Polish --- */
+.hero-quick-book-card {
+    background: var(--goflow-white);
+    border: 1px solid var(--goflow-border);
+    border-radius: var(--goflow-radius-lg);
+    padding: 1rem 1.15rem;
+    box-shadow: var(--goflow-shadow);
+}
+
+.quick-mode-pill {
+    border: 1.5px solid var(--goflow-border);
+    background: var(--goflow-surface-subtle);
+    color: var(--goflow-navy-light);
+    font-size: 0.84rem;
+    font-weight: 700;
+    padding: 0.4rem 0.9rem;
+    border-radius: var(--goflow-radius-pill);
+    cursor: pointer;
+    transition: var(--goflow-transition);
+}
+
+.quick-mode-pill.active,
+.quick-mode-pill:hover {
+    background: var(--goflow-orange-light);
+    border-color: var(--goflow-orange);
+    color: var(--goflow-orange);
+}
+
+.quick-input-wrap {
+    position: relative;
+}
+
+.quick-dot {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.72rem;
+    pointer-events: none;
+}
+
+.quick-input {
+    padding-left: 32px;
+    border-radius: var(--goflow-radius-sm);
+    border: 1.5px solid var(--goflow-border);
+    font-size: 0.92rem;
+    font-weight: 500;
+    height: 44px;
+}
+
+.quick-input:focus {
+    border-color: var(--goflow-orange);
+    box-shadow: 0 0 0 3px var(--goflow-orange-glow);
+}
+
+.quick-chip-btn {
+    background: var(--goflow-surface-subtle);
+    border: 1px solid var(--goflow-border);
+    color: var(--goflow-navy-light);
+    border-radius: var(--goflow-radius-pill);
+    padding: 2px 10px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--goflow-transition);
+}
+
+.quick-chip-btn:hover {
+    border-color: var(--goflow-orange);
+    color: var(--goflow-orange);
+    background: var(--goflow-orange-light);
+}

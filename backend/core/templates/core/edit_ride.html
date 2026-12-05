@@ -1,4 +1,4 @@
-﻿{% extends 'core/base.html' %}
+{% extends 'core/base.html' %}
 
 {% block title %}Edit Ride #{{ ride.id }} | GoFlow{% endblock %}
 
@@ -206,6 +206,7 @@
                             <option value="GoBike" {% if ride.ride_type == "GoBike" %}selected{% endif %}>GoBike</option>
                             <option value="GoAuto" {% if ride.ride_type == "GoAuto" %}selected{% endif %}>GoAuto</option>
                             <option value="GoCar"  {% if ride.ride_type == "GoCar"  %}selected{% endif %}>GoCar</option>
+                            <option value="GoParcel" {% if ride.ride_type == "GoParcel" %}selected{% endif %}>GoParcel</option>
                         </select>
                     </div>
 
@@ -214,6 +215,7 @@
                         <select class="edit-form-control" id="status" name="status" required>
                             <option value="Requested"   {% if ride.status == "Requested"   %}selected{% endif %}>Requested</option>
                             <option value="Confirmed"   {% if ride.status == "Confirmed"   %}selected{% endif %}>Confirmed</option>
+                            <option value="Arrived"     {% if ride.status == "Arrived"     %}selected{% endif %}>Arrived</option>
                             <option value="In Progress" {% if ride.status == "In Progress" %}selected{% endif %}>In Progress</option>
                             <option value="Completed"   {% if ride.status == "Completed"   %}selected{% endif %}>Completed</option>
                             <option value="Cancelled"   {% if ride.status == "Cancelled"   %}selected{% endif %}>Cancelled</option>

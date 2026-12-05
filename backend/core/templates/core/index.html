@@ -1,157 +1,329 @@
-﻿{% extends 'core/base.html' %}
+{% extends 'core/base.html' %}
 {% load static %}
 
-{% block title %}GoFlow - Real Time Mobility &amp; Delivery{% endblock %}
+{% block title %}GoFlow - Rapid Bike Taxis, Autos, Cabs &amp; Parcel Delivery{% endblock %}
 
 {% block body_class %}light-urban-grid{% endblock %}
 
 {% block content %}
-    <!-- Main Content Area -->
-    <main>
-        <!--Hero Section -->
-        <section id="home" class="hero-section position-relative d-flex align-items-center">
-            <div class="container position-relative">
-                <div class="row align-items-center gy-5">
-                    <div class="col-lg-6 text-center text-lg-start">
-                        <div class="badge-urban-light mb-3">
-                            <span>Real-Time Mobility &amp; Delivery</span>
+<main>
+    <!-- Hero Section with Rapido-style Quick Fare & Ride Widget -->
+    <section id="home" class="hero-section position-relative d-flex align-items-center">
+        <div class="container position-relative">
+            <div class="row align-items-center gy-5">
+                <div class="col-lg-6 text-center text-lg-start">
+                    <div class="badge-urban-light mb-3">
+                        <span class="status-dot-green me-2"></span>
+                        <span>2-Min Pickup • Bike, Auto, Car &amp; Parcel</span>
+                    </div>
+                    <h1 class="hero-title display-4 fw-extrabold mb-3">
+                        Bharat Moves Faster With <span class="text-gradient-urban">GoFlow.</span>
+                    </h1>
+                    <p class="hero-subtitle lead mb-4">
+                        Beat city traffic on GoBike, glide through errands in GoAuto &amp; GoCar, or send instant city parcels with live tracking and 4-digit OTP safety.
+                    </p>
+
+                    <!-- Quick Booking Bar (Rapido-style Hero Dispatch Form) -->
+                    <form action="{% url 'create_ride' %}" method="get" class="hero-quick-book-card text-start mb-4">
+                        <div class="d-flex gap-2 mb-3">
+                            <button type="button" class="quick-mode-pill active" data-mode="ride">
+                                <i class="bi bi-bicycle me-1"></i> Book Ride
+                            </button>
+                            <button type="button" class="quick-mode-pill" data-mode="parcel">
+                                <i class="bi bi-box-seam-fill me-1"></i> Send Parcel
+                            </button>
+                            <input type="hidden" name="mode" id="heroModeInput" value="ride">
                         </div>
-                        <h1 class="hero-title display-4 fw-extrabold mb-3">
-                            Move. Deliver. <span class="text-gradient-urban">Connect.</span>
-                        </h1>
-                        <p class="hero-subtitle lead mb-4">
-                            Your everyday mobility and delivery platform.
+                        <div class="row g-2 align-items-center">
+                            <div class="col-md-5">
+                                <div class="quick-input-wrap">
+                                    <i class="bi bi-circle-fill text-success quick-dot"></i>
+                                    <input type="text" name="pickup" id="heroPickupInput" class="form-control quick-input"
+                                           placeholder="Pickup location" list="heroLandmarksList">
+                                </div>
+                            </div>
+                            <div class="col-md-5">
+                                <div class="quick-input-wrap">
+                                    <i class="bi bi-geo-alt-fill text-orange quick-dot"></i>
+                                    <input type="text" name="destination" id="heroDestInput" class="form-control quick-input"
+                                           placeholder="Drop destination" list="heroLandmarksList">
+                                </div>
+                            </div>
+                            <div class="col-md-2 d-grid">
+                                <button type="submit" class="btn btn-primary-goflow px-3 py-2 fw-bold">
+                                    Go <i class="bi bi-arrow-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <datalist id="heroLandmarksList">
+                            {% for lm in landmarks %}
+                                <option value="{{ lm.name }}"></option>
+                            {% endfor %}
+                        </datalist>
+                        <div class="d-flex flex-wrap gap-2 mt-2 pt-1 align-items-center">
+                            <span class="small text-muted fw-semibold">Popular:</span>
+                            {% for lm in landmarks|slice:":3" %}
+                                <button type="button" class="quick-chip-btn" data-place="{{ lm.name }}">{{ lm.name }}</button>
+                            {% endfor %}
+                        </div>
+                    </form>
+
+                    <div class="hero-cta-group d-flex flex-wrap gap-3 justify-content-center justify-content-lg-start">
+                        <a href="{% url 'wallet' %}"
+                            class="btn btn-outline-goflow d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-ticket-perforated-fill text-orange"></i>
+                            <span>Power Pass &amp; Offers</span>
+                        </a>
+                        <a href="{% url 'captain_portal' %}"
+                            class="btn btn-secondary-goflow d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-shield-check text-success"></i>
+                            <span>Drive as Captain</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Right Side: Live Mobility Network Telemetry Card -->
+                <div class="col-lg-6 d-flex justify-content-center justify-content-lg-end">
+                    <div class="network-panel-light w-100">
+                        <div class="network-panel-header d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="status-dot-green"></span>
+                                <span class="fw-bold small text-navy">GoFlow Live Grid</span>
+                            </div>
+                            <span class="chip-tag text-orange">4 Tiers Active</span>
+                        </div>
+                        <div class="network-grid-canvas">
+                            <svg class="network-svg-layer" viewBox="0 0 400 220" preserveAspectRatio="none">
+                                <path d="M 60 55 Q 190 40 340 165" fill="none" class="route-vector-primary"></path>
+                                <path d="M 60 55 Q 130 170 340 165" fill="none" class="route-vector-secondary"></path>
+                            </svg>
+                            <div class="light-gps-node node-origin" title="Pickup Hub">
+                                <i class="bi bi-geo-alt-fill"></i>
+                            </div>
+                            <div class="light-gps-node node-vehicle" title="GoBike Captain (2 min)">
+                                <i class="bi bi-bicycle"></i>
+                            </div>
+                            <div class="light-gps-node node-package" title="GoParcel Express">
+                                <i class="bi bi-box-seam-fill"></i>
+                            </div>
+                            <div class="light-gps-node node-destination" title="Destination">
+                                <i class="bi bi-flag-fill"></i>
+                            </div>
+                        </div>
+                        <div class="network-status-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div class="d-flex gap-2 flex-wrap">
+                                <span class="chip-tag"><i class="bi bi-bicycle text-orange me-1"></i>GoBike • 2 min</span>
+                                <span class="chip-tag"><i class="bi bi-taxi-front text-navy me-1"></i>GoAuto • 4 min</span>
+                            </div>
+                            <span class="small fw-bold text-success"><i class="bi bi-shield-lock-fill me-1"></i>OTP Secured</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Services Section (All 4 Rapido Tiers) -->
+    <section id="services" class="services-section py-5">
+        <div class="container py-lg-4">
+            <div class="section-header text-center mb-5">
+                <span class="section-badge-light mb-2">Our Services</span>
+                <h2 class="section-title h1 fw-bold mt-2 mb-3 text-navy">Every Ride &amp; Delivery, Sorted</h2>
+                <p class="section-subtitle text-muted mx-auto" style="max-width: 620px;">
+                    From quick solo bike hops to family cabs and urgent city parcels — transparent upfront fares with zero haggling.
+                </p>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-3">
+                    <div class="card service-card-light h-100 p-4 border-0">
+                        <div class="service-icon-wrapper-light mb-4">
+                            <i class="bi bi-bicycle"></i>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h3 class="service-title h5 fw-bold mb-0 text-navy">GoBike</h3>
+                            <span class="badge bg-light text-orange border fw-bold">From ₹25</span>
+                        </div>
+                        <p class="service-desc text-muted small mb-4">
+                            Zip past traffic jams with verified Bike Captains and complimentary safety helmets.
                         </p>
-                        <div class="hero-cta-group d-flex flex-wrap gap-3 justify-content-center justify-content-lg-start">
-                            <a href="{% url 'create_ride' %}"
-                                class="btn btn-primary-goflow btn-lg d-inline-flex align-items-center gap-2">
-                                <i class="bi bi-car-front-fill"></i>
-                                <span>Book a Ride</span>
-                            </a>
-                            <a href="#services"
-                                class="btn btn-secondary-goflow btn-lg d-inline-flex align-items-center gap-2">
-                                <i class="bi bi-box-seam-fill"></i>
-                                <span>Send a Package</span>
+                        <div class="mt-auto">
+                            <a href="{% url 'create_ride' %}?mode=ride" class="service-action-link d-inline-flex align-items-center gap-2">
+                                <span>Book GoBike</span>
+                                <i class="bi bi-arrow-right"></i>
                             </a>
                         </div>
                     </div>
                 </div>
-            </div>
-        </section>
 
-        <!-- Services Section -->
-        <section id="services" class="services-section py-5">
-            <div class="container py-lg-4">
-                <div class="section-header text-center mb-5">
-                    <h2 class="section-title h1 fw-bold mt-2 mb-3 text-navy">Our Services</h2>
-                    <p class="section-subtitle text-muted mx-auto">
-                        Engineered to provide unified, reliable, on-demand transport and logistics across the urban grid.
-                    </p>
-                </div>
-
-                <div class="row g-4 justify-content-center">
-                    <!-- Service 1: Ride -->
-                    <div class="col-md-6 col-lg-4">
-                        <div class="card service-card-light h-100 p-4 border-0">
-                            <div class="service-icon-wrapper-light mb-4">
-                                <i class="bi bi-car-front-fill"></i>
-                            </div>
-                            <h3 class="service-title h4 fw-bold mb-3 text-navy">Ride</h3>
-                            <p class="service-desc text-muted mb-4">
-                                Book a ride from your current location to your destination.
-                            </p>
-                            <div class="mt-auto">
-                                <a href="#how-it-works" class="service-action-link d-inline-flex align-items-center gap-2">
-                                    <span>Learn more</span>
-                                    <i class="bi bi-arrow-right"></i>
-                                </a>
-                            </div>
+                <div class="col-md-6 col-lg-3">
+                    <div class="card service-card-light h-100 p-4 border-0">
+                        <div class="service-icon-wrapper-light mb-4">
+                            <i class="bi bi-fuel-pump-fill"></i>
                         </div>
-                    </div>
-
-                    <!-- Service 2: Delivery -->
-                    <div class="col-md-6 col-lg-4">
-                        <div class="card service-card-light h-100 p-4 border-0">
-                            <div class="service-icon-wrapper-light mb-4">
-                                <i class="bi bi-box-seam-fill"></i>
-                            </div>
-                            <h3 class="service-title h4 fw-bold mb-3 text-navy">Delivery</h3>
-                            <p class="service-desc text-muted mb-4">
-                                Send packages from one location to another quickly and conveniently.
-                            </p>
-                            <div class="mt-auto">
-                                <a href="#how-it-works" class="service-action-link d-inline-flex align-items-center gap-2">
-                                    <span>Learn more</span>
-                                    <i class="bi bi-arrow-right"></i>
-                                </a>
-                            </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h3 class="service-title h5 fw-bold mb-0 text-navy">GoAuto</h3>
+                            <span class="badge bg-light text-orange border fw-bold">From ₹40</span>
+                        </div>
+                        <p class="service-desc text-muted small mb-4">
+                            Doorstep auto-rickshaw rides at meter-fair prices without street negotiation.
+                        </p>
+                        <div class="mt-auto">
+                            <a href="{% url 'create_ride' %}?mode=ride" class="service-action-link d-inline-flex align-items-center gap-2">
+                                <span>Book GoAuto</span>
+                                <i class="bi bi-arrow-right"></i>
+                            </a>
                         </div>
                     </div>
                 </div>
-            </div>
-        </section>
 
-        <!-- How It Works Section -->
-        <section id="how-it-works" class="how-it-works-section py-5">
-            <div class="container py-lg-4">
-                <div class="section-header text-center mb-5">
-                    <h2 class="section-title h1 fw-bold mt-2 mb-3 text-navy">How GoFlow Works</h2>
-                    <p class="section-subtitle text-muted mx-auto">
-                        Four straightforward steps connecting you to seamless transportation and package delivery.
-                    </p>
+                <div class="col-md-6 col-lg-3">
+                    <div class="card service-card-light h-100 p-4 border-0">
+                        <div class="service-icon-wrapper-light mb-4">
+                            <i class="bi bi-car-front-fill"></i>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h3 class="service-title h5 fw-bold mb-0 text-navy">GoCar</h3>
+                            <span class="badge bg-light text-orange border fw-bold">From ₹70</span>
+                        </div>
+                        <p class="service-desc text-muted small mb-4">
+                            Air-conditioned 4-seater cabs for office commutes, airport drops, and family trips.
+                        </p>
+                        <div class="mt-auto">
+                            <a href="{% url 'create_ride' %}?mode=ride" class="service-action-link d-inline-flex align-items-center gap-2">
+                                <span>Book GoCar</span>
+                                <i class="bi bi-arrow-right"></i>
+                            </a>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="row g-4 connected-journey-track">
-                    <div class="col-12 col-sm-6 col-lg-3">
-                        <div class="card step-card-light h-100 p-4 border-0">
-                            <div class="step-node-badge mb-3">01</div>
-                            <h3 class="step-title h5 fw-bold mb-2 text-navy">01 &rarr; Choose Service</h3>
-                            <p class="step-text text-muted mb-0">Choose whether you need a ride or delivery.</p>
+                <div class="col-md-6 col-lg-3">
+                    <div class="card service-card-light h-100 p-4 border-0">
+                        <div class="service-icon-wrapper-light mb-4">
+                            <i class="bi bi-box-seam-fill"></i>
                         </div>
-                    </div>
-                    <div class="col-12 col-sm-6 col-lg-3">
-                        <div class="card step-card-light h-100 p-4 border-0">
-                            <div class="step-node-badge mb-3">02</div>
-                            <h3 class="step-title h5 fw-bold mb-2 text-navy">02 &rarr; Enter Details</h3>
-                            <p class="step-text text-muted mb-0">Provide pickup and destination information.</p>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h3 class="service-title h5 fw-bold mb-0 text-navy">GoParcel</h3>
+                            <span class="badge bg-light text-orange border fw-bold">From ₹35</span>
                         </div>
-                    </div>
-                    <div class="col-12 col-sm-6 col-lg-3">
-                        <div class="card step-card-light h-100 p-4 border-0">
-                            <div class="step-node-badge mb-3">03</div>
-                            <h3 class="step-title h5 fw-bold mb-2 text-navy">03 &rarr; Get Matched</h3>
-                            <p class="step-text text-muted mb-0">GoFlow connects you with an available driver or delivery partner.</p>
-                        </div>
-                    </div>
-                    <div class="col-12 col-sm-6 col-lg-3">
-                        <div class="card step-card-light h-100 p-4 border-0">
-                            <div class="step-node-badge mb-3">04</div>
-                            <h3 class="step-title h5 fw-bold mb-2 text-navy">04 &rarr; Track</h3>
-                            <p class="step-text text-muted mb-0">Track your ride or delivery in real time.</p>
+                        <p class="service-desc text-muted small mb-4">
+                            Same-hour intra-city delivery for keys, documents, food, and packages up to 10 kg.
+                        </p>
+                        <div class="mt-auto">
+                            <a href="{% url 'create_ride' %}?mode=parcel" class="service-action-link d-inline-flex align-items-center gap-2">
+                                <span>Send Parcel</span>
+                                <i class="bi bi-arrow-right"></i>
+                            </a>
                         </div>
                     </div>
                 </div>
             </div>
-        </section>
+        </div>
+    </section>
 
-        <!-- Contact / CTA Section -->
-        <section id="contact" class="cta-section py-5 text-center">
-            <div class="container py-lg-4">
-                <div class="cta-light-card p-5 mx-auto">
-                    <h2 class="h1 fw-bold text-navy mb-3">Ready to move?</h2>
-                    <p class="cta-desc mb-4 mx-auto">
-                        One platform for every journey. Start your mobility and delivery experience with GoFlow today.
-                    </p>
-                    <div class="d-flex flex-wrap justify-content-center gap-3">
-                        <a href="#services" class="btn btn-primary-goflow btn-lg px-4 py-2">Get Started</a>
-                        <a href="#home" class="btn btn-outline-goflow btn-lg px-4 py-2">Back to Top</a>
+    <!-- Safety & Rapido Features Strip -->
+    <section id="safety-pillars" class="how-it-works-section py-5">
+        <div class="container py-lg-4">
+            <div class="section-header text-center mb-5">
+                <span class="section-badge-light mb-2">Safety &amp; Smart Perks</span>
+                <h2 class="section-title h1 fw-bold mt-2 mb-3 text-navy">Built for Everyday Trust</h2>
+            </div>
+
+            <div class="row g-4 connected-journey-track">
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card step-card-light h-100 p-4 border-0">
+                        <div class="step-node-badge mb-3"><i class="bi bi-key-fill"></i></div>
+                        <h3 class="step-title h5 fw-bold mb-2 text-navy">4-Digit Start PIN</h3>
+                        <p class="step-text text-muted mb-0">Every ride starts only after your Captain verifies your unique 4-digit OTP.</p>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card step-card-light h-100 p-4 border-0">
+                        <div class="step-node-badge mb-3"><i class="bi bi-broadcast"></i></div>
+                        <h3 class="step-title h5 fw-bold mb-2 text-navy">Live Route &amp; SOS</h3>
+                        <p class="step-text text-muted mb-0">Track your Captain live on the map, share trips, or trigger 24x7 SOS alerts anytime.</p>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card step-card-light h-100 p-4 border-0">
+                        <div class="step-node-badge mb-3"><i class="bi bi-wallet2"></i></div>
+                        <h3 class="step-title h5 fw-bold mb-2 text-navy">Wallet &amp; GoCoins</h3>
+                        <p class="step-text text-muted mb-0">Pay seamlessly via Wallet, UPI, Card, or Cash and earn GoCoins on every trip.</p>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card step-card-light h-100 p-4 border-0">
+                        <div class="step-node-badge mb-3"><i class="bi bi-lightning-charge-fill"></i></div>
+                        <h3 class="step-title h5 fw-bold mb-2 text-navy">Power Pass Savings</h3>
+                        <p class="step-text text-muted mb-0">Unlock up to 20% flat savings on daily commutes with GoFlow Power Passes.</p>
                     </div>
                 </div>
             </div>
-        </section>
-    </main>
+        </div>
+    </section>
+
+    <!-- Offers & Captain Dual CTA -->
+    <section id="contact" class="cta-section py-5">
+        <div class="container py-lg-4">
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <div class="cta-light-card p-4 p-md-5 h-100">
+                        <span class="section-badge-light mb-3">Hot Offers</span>
+                        <h2 class="h2 fw-bold text-navy mb-3">Save more with Promo Codes &amp; Power Pass</h2>
+                        <div class="d-flex flex-wrap gap-2 mb-4">
+                            {% for c in coupons %}
+                                <span class="badge bg-white text-navy border px-3 py-2 fw-bold">
+                                    <i class="bi bi-tag-fill text-orange me-1"></i>{{ c.code }} — {{ c.title }}
+                                </span>
+                            {% endfor %}
+                        </div>
+                        <a href="{% url 'wallet' %}" class="btn btn-primary-goflow">Explore Wallet &amp; Pass</a>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="cta-light-card p-4 p-md-5 h-100" style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); color: #FFFFFF;">
+                        <span class="badge rounded-pill bg-warning text-dark fw-bold mb-3 px-3 py-2">Partner With Us</span>
+                        <h2 class="h2 fw-bold text-white mb-3">Earn on your schedule as a GoFlow Captain</h2>
+                        <p class="text-light opacity-75 mb-4">
+                            Ride your bike, drive your auto/cab, or deliver parcels. Instant trip acceptance, OTP verification, and live earnings tracking.
+                        </p>
+                        <a href="{% url 'captain_portal' %}" class="btn btn-primary-goflow">Open Captain Portal</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
 {% endblock %}
 
 {% block extra_js %}
-    <script src="{% static 'js/script.js' %}"></script>
+<script src="{% static 'js/script.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modePills = document.querySelectorAll('.quick-mode-pill');
+    const modeInput = document.getElementById('heroModeInput');
+    modePills.forEach(pill => {
+        pill.addEventListener('click', () => {
+            modePills.forEach(p => p.classList.remove('active'));
+            pill.classList.add('active');
+            if (modeInput) modeInput.value = pill.dataset.mode;
+        });
+    });
+
+    const chipBtns = document.querySelectorAll('.quick-chip-btn');
+    const pickupInput = document.getElementById('heroPickupInput');
+    const destInput = document.getElementById('heroDestInput');
+    chipBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const place = btn.dataset.place;
+            if (pickupInput && !pickupInput.value.trim()) {
+                pickupInput.value = place;
+            } else if (destInput) {
+                destInput.value = place;
+            }
+        });
+    });
+});
+</script>
 {% endblock %}
